@@ -18,7 +18,6 @@ func run() -> void:
 	root.size = Vector2i(1280,800)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/overview-review-progress.json"
-	app.quality.path = "res://work/overview-review-quality.cfg"
 	app.audio.path = "res://work/overview_review-audio.cfg"
 	root.add_child(app)
 	app.audio.set_enabled(false,false)

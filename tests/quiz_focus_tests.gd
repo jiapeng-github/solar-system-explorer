@@ -22,7 +22,6 @@ func run() -> void:
 	root.size = Vector2i(1280,800)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/quiz-focus-state.json"
-	app.quality.path = "res://work/quiz-focus-quality.cfg"
 	app.audio.path = "res://work/quiz_focus_tests-audio.cfg"
 	app.progress.reset_progress()
 	for id in ["mercury","venus","earth","mars","jupiter","saturn","uranus","neptune"]: app.progress.visit(id)
@@ -84,7 +83,7 @@ func run() -> void:
 	app.queue_free()
 	await process_frame
 	await create_timer(.1).timeout
-	for path in ["res://work/quiz-focus-state.json","res://work/quiz-focus-state.json.bak","res://work/quiz-focus-quality.cfg"]:
+	for path in ["res://work/quiz-focus-state.json","res://work/quiz-focus-state.json.bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	print("PASS: quiz focus containment, keyboard dismissal, touch targets and safe page rebuild" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)

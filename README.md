@@ -3,7 +3,19 @@
 Godot **4.6.3 stable**、带类型标注的 GDScript、Compatibility 渲染器。
 目标平台为 Android 与 iPadOS / iOS；当前优先交付安卓平板体验。
 
-## v0.21.0 本轮修正
+## v0.23.0 月相变化
+
+在「实验室 → 月相变化」中，沿轨道拖动月球、拖动月龄滑杆，或点选主要月相。左侧显示太阳光和地月视线，右侧同步显示北朝上的月面、月相名称和可见月面的亮面比例。初始画面为上弦月，可播放、暂停和重置。
+
+观察过新月、上弦月、满月和下弦月后，「进度」会记下本次实验。切换页面会保留本次运行的月龄，重置演示会回到上弦月。
+
+## v0.22.0 地球与火星自转比较
+
+从「出发」活动卡或「比较 → 自转」进入引导探索。先做预测，再让地球和火星同时出发。地球恰好转满一圈时画面自动暂停，火星此时约转过 349.9°。两颗球体等大展示，空心圆标出固定起点，实心点跟随地表。可以拖动时间轴、重播，或直接跳到这一刻。
+
+根据标记的位置作出判断、选出证据后，「进度」会保留一张可回看的发现卡。实验使用项目天体目录中的恒星自转周期。
+
+## v0.21.0 修正
 
 - 修复重复点击已选行星后外框消失的问题；首次主动点击全景中默认选中的地球会记录探索足迹，重复选择保持安静。
 - 知识卡保持“探索”导航高亮；地球知识卡提供“与木星比较”，其他行星继续与地球比较。
@@ -70,7 +82,7 @@ Godot **4.6.3 stable**、带类型标注的 GDScript、Compatibility 渲染器�
 - 选择行星、资料卡、近景跟随、旋转缩放、暂停、倍速与回到全景。
 - 使用统一模拟时间推进固定椭圆轨道；科学参数和显示参数分开保存。
 - 大小比较、轨道半长轴比较。
-- 自转与昼夜、公转与一年、四季与地轴三项可操作实验；答题解释及本地进度。
+- 四个互动实验覆盖昼夜、公转、四季与月相，完成记录保存在本机。
 - 平板横竖屏及手机窄屏布局；内容可以滚动，核心功能离线可用。
 - ARM64 Android 调试 APK 构建及包结构／签名校验。
 
@@ -80,6 +92,8 @@ iOS 导出预设保留，尚未配置团队签名或完成苹果设备构建。
 ## 运行
 
 启动进入“出发”页。首次进入探索显示太阳系全景，模拟默认暂停；“继续探索”进入上次选中行星的近景，行星选择保存在本机。顶部扬声器开关同时控制背景音乐和点击音效，并记住静音偏好。
+
+探索固定使用高清画质，开启 4× MSAA、地球云层与大气和太阳光晕。升级后自动使用这套渲染配置。
 
 在 Godot 中导入 `project.godot`，按 F5 运行。
 
@@ -94,17 +108,17 @@ iOS 导出预设保留，尚未配置团队签名或完成苹果设备构建。
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/run_tests.gd
+/Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tests/moon_lab_tests.gd -- --visual
 /Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tests/run_tests.gd -- --visual
 /Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tests/interaction_polish_tests.gd
 ./tools/build_android.sh
-python3 tools/verify_android.py builds/android/solar-system-explorer-v0.21.0-debug.apk
+python3 tools/verify_android.py builds/android/solar-system-explorer-v0.24.0-debug.apk
 ```
 
 首次使用先在编辑器导入资源。测试中间文件位于 `work/`，不进入 APK。
 `GODOT_BIN` 可覆盖构建脚本使用的 Godot 可执行文件。导出使用本机 Godot 已配置的 Android SDK、JDK 与调试签名；不包含发布私钥。
 
-APK：`builds/android/solar-system-explorer-v0.21.0-debug.apk`。
-已验证的交付副本：`/Users/penn/Documents/Codex/2026-10-07/xian/outputs/solar-system-explorer-v0.21.0-debug.apk`。
+构建输出：`builds/android/solar-system-explorer-v0.24.0-debug.apk`。
 包名 `org.example.solarsystemexplorer` 为开发占位 ID，正式发布前确定。
 本轮界面巡检与验证细节见 `docs/RELEASE_V0.21.0.md`；旧版本记录保留在各版发布说明中。
 
@@ -115,7 +129,7 @@ APK：`builds/android/solar-system-explorer-v0.21.0-debug.apk`。
 天体纹理使用 NASA 与 Solar System Scope 的影像/艺术地图，并做视觉增强；不是实时影像或测量地图。探索视图缩放了天体尺寸和轨道间距。
 轨道使用固定、共面的椭圆和任意初始相位；不采用真实历元、轨道倾角或摄动，不是实时星历。
 公转周期和自转周期来自 JPL，统一模拟时钟保留周期关系；探索视图未实现真实轴倾角，四季实验单独使用约 23.4° 倾角教学模型。
-月球采用约 27.3 天的圆轨道示意，未实现精确地月系统、月相或日月食。
+探索页以约 27.3 天表示月球相对恒星绕地一周。月相实验使用平均约 29.5 天的朔望月，单独演示太阳照亮的半球如何呈现盈亏，未模拟日月食或指定日期的天象。[NASA 月相资料](https://science.nasa.gov/moon/moon-phases/)
 
 ## 代码结构
 
@@ -133,4 +147,4 @@ APK：`builds/android/solar-system-explorer-v0.21.0-debug.apk`。
 - `docs/RELEASE_V0.21.0.md`：本轮交付状态、限制和下一步验收。
 - `docs/DEVELOPMENT_PLAN.md`：原始路线及当前阶段说明。
 
-数据来源保存在 JSON 与应用的“资料与说明”中。外部素材署名和许可详见 `docs/ASSET_CREDITS.md`，也可在应用内查看；引擎使用 Godot MIT 许可。
+行星数据来源记录在 `data/planets.json` 中。安装包随附 `data/NOTICE.txt`，完整素材署名见 `docs/ASSET_CREDITS.md`。

@@ -18,11 +18,10 @@ func run() -> void:
 	create_timer(60).timeout.connect(func() -> void: quit(2))
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/perf-progress.json"
-	app.quality.path = "res://work/perf-settings.cfg"
 	app.audio.path = "res://work/performance-audio.cfg"
 	root.add_child(app)
 	app.audio.set_enabled(false,false)
-	app._set_quality(2)
+	app.navigate("explore")
 	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	app.world.reset_view()
 	app.world.paused = false

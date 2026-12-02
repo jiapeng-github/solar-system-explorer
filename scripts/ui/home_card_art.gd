@@ -4,7 +4,7 @@ var discs: Array[ColorRect] = []
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	for id in (["earth","moon","mars"] if kind == 0 else ["earth"] if kind == 1 else ["jupiter","earth"]):
+	for id in (["earth","moon","mars"] if kind == 0 else ["earth"] if kind == 1 else ["earth","mars"]):
 		var disc := preload("res://scripts/planet_disc.gd").new()
 		disc.configure(id)
 		if id == "earth":
@@ -37,5 +37,5 @@ func _draw() -> void:
 		for i in range(25,0,-1): draw_circle(light,14+i,Color(1,.75,.26,.014))
 		draw_circle(light,14,Color("ffdf78"))
 	else:
-		place(0,Vector2(size.x*.40,size.y*.49),r)
-		place(1,Vector2(size.x*.86,size.y*.78),r*.39)
+		place(0,Vector2(size.x*.40,size.y*.40),r*.76)
+		place(1,Vector2(size.x*.70,size.y*.74),r*.58)

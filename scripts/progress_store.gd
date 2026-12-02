@@ -1,10 +1,15 @@
 extends RefCounted
+const EMPTY_PROGRESS := {
+	"schema_version": 1, "selected": "earth", "visited": [], "lessons": [], "tasks": [], "comparisons": [],
+	"rotation_discovery": {"prediction": "", "completed": false}
+}
+const ROTATION_PREDICTIONS := ["earth", "mars", "observe"]
 var path := "user://progress.json"
-var data := {"schema_version": 1, "selected": "earth", "visited": [], "lessons": [], "tasks": [], "comparisons": []}
+var data := EMPTY_PROGRESS.duplicate(true)
 var error_message := ""
 
 func load_progress() -> void:
-	data = {"schema_version":1,"selected":"earth","visited":[],"lessons":[],"tasks":[],"comparisons":[]}
+	data = EMPTY_PROGRESS.duplicate(true)
 	error_message = ""
 	if not FileAccess.file_exists(path):
 		return
@@ -23,6 +28,29 @@ func load_progress() -> void:
 		for value in data[field]:
 			if value is String and not unique.has(value): unique.append(value)
 		data[field] = unique
+	var discovery: Variant = data.get("rotation_discovery")
+	data.rotation_discovery = EMPTY_PROGRESS.rotation_discovery.duplicate()
+	if discovery is Dictionary:
+		if discovery.get("prediction") in ROTATION_PREDICTIONS:
+			data.rotation_discovery.prediction = discovery.prediction
+		if discovery.get("completed") is bool:
+			data.rotation_discovery.completed = discovery.completed
+
+func set_rotation_prediction(value: String) -> void:
+	if value not in ROTATION_PREDICTIONS: return
+	if data.rotation_discovery.prediction == value or data.rotation_discovery.completed:
+		if not error_message.is_empty(): save_progress()
+		return
+	data.rotation_discovery.prediction = value
+	save_progress()
+
+func complete_rotation_discovery() -> void:
+	var comparison := preload("res://scripts/learning_tasks.gd").comparison_key("rotation","earth","mars")
+	if data.rotation_discovery.completed and data.comparisons.has(comparison) and error_message.is_empty(): return
+	if not data.comparisons.has(comparison):
+		data.comparisons.append(comparison)
+	data.rotation_discovery.completed = true
+	save_progress()
 
 func visit(body_id: String) -> void:
 	data.selected = body_id
@@ -66,5 +94,5 @@ func complete_task(id: String) -> void:
 	save_progress()
 
 func reset_progress() -> void:
-	data = {"schema_version":1,"selected":"earth","visited":[],"lessons":[],"tasks":[],"comparisons":[]}
+	data = EMPTY_PROGRESS.duplicate(true)
 	save_progress()

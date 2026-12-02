@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行星知识卡 · 设计预览</title>
+<style>
+:root{color-scheme:dark;--bg:#060f1b;--panel:#0b1b2a;--line:#294559;--ink:#e6f4fd;--muted:#a9bfd0;--accent:#83eaf1;--gold:#ffd595}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 10%,#10273a 0,transparent 43%),var(--bg);color:var(--ink);font:16px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+main{max-width:1240px;margin:auto;padding:20px clamp(16px,4vw,50px) 44px}.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:15px}.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}.brand img{width:38px;height:38px;object-fit:contain}.muted,figcaption{color:var(--muted);font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 24px}button{cursor:pointer;background:transparent;color:var(--muted);font:inherit;min-height:48px;border:1px solid transparent;border-radius:12px;padding:4px 14px}button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button:hover{background:#193447;color:#fff}button[aria-pressed=true]{color:var(--accent);border-color:#488294;background:#123143}
+header{display:flex;gap:16px;align-items:center;margin-bottom:19px}header img{width:76px;height:76px;object-fit:contain}h1{margin:2px 0 0;font-size:clamp(23px,3.2vw,42px);line-height:1.28}.identity{color:var(--accent);letter-spacing:.06em;font-size:15px}h2,h3,p,figure{margin:0}
+.stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--panel)}figure{background:radial-gradient(ellipse at center,#122f43 0,#091827 74%);padding:16px}.sheet{width:100%;height:auto;display:block}.sheet text{font:15px system-ui,"PingFang SC",sans-serif;fill:#d2e2f0}.sheet .light{fill:var(--accent)}.sheet .dim{fill:var(--muted)}figcaption{text-align:center;margin-top:4px}.read{display:flex;flex-direction:column;justify-content:center;gap:16px;padding:clamp(20px,3vw,40px);border-left:1px solid var(--line)}.states{display:flex;gap:4px;align-self:flex-start;padding:3px;background:#081522;border:1px solid var(--line);border-radius:14px}.states button{font-size:15px;white-space:nowrap}.states button[aria-pressed=true]{color:#051a23;background:var(--accent);border-color:var(--accent);font-weight:650}.read h2{font-size:clamp(22px,2.3vw,30px);line-height:1.4}.read p{color:#c4d6e4;line-height:1.8;min-height:3.6em}.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px;align-items:start}details{border:1px solid var(--line);background:#0a1826;border-radius:12px}summary{cursor:pointer;padding:13px 15px;font-weight:650;min-height:48px;color:var(--ink)}details p{padding:0 16px 16px;color:var(--muted);line-height:1.7}
+@media(max-width:740px){main{padding-top:14px}.stage{grid-template-columns:1fr}.read{border-left:0;border-top:1px solid var(--line);gap:12px}.details{grid-template-columns:1fr;gap:8px}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:12px 0}nav button{padding:3px 4px}.brand{font-size:17px}figure{padding:8px}header{gap:10px}header img{width:50px;height:50px}.read p{min-height:auto}}
+</style>
+</head>
+<body><main>
+<div class="mast"><span class="brand"><img src="../../assets/ui/brand-mark-v3.png" alt="">太阳系漫游</span><span class="muted">知识卡设计预览</span></div>
+<nav id="planets" aria-label="评审用行星切换"></nav>
+<header><img id="portrait" alt=""><div><div class="identity" id="identity"></div><h1 id="question"></h1></div></header>
+<section class="stage" aria-label="观察与解释"><figure><svg class="sheet" id="sheet" viewBox="0 0 420 228" role="img" aria-labelledby="figure-title"></svg><figcaption>教学示意 · 尺寸与距离经简化</figcaption></figure><section class="read"><div class="states" id="states" role="group" aria-label="选择观察点"></div><div aria-live="polite"><h2 id="insight"></h2><p id="explanation"></p></div></section></section>
+<section class="details" id="details" aria-label="进一步阅读"></section>
+</main>
+<script>
+const cards = {
+mercury:{name:'水星',kind:'类地行星',q:'水星的昼夜温差为什么这么大？',states:[
+['日面','向阳地面直接受热','水星离太阳很近，向阳的地面经过漫长的日照，温度可以升得很高。'],
+['夜面','背阳地面持续散热','水星只有极稀薄的外逸层。夜面失去日照后热量很容易散失，昼夜之间也很难经由大气输送热量。']]},
+venus:{name:'金星',kind:'类地行星',q:'金星的地表为什么这么热？',states:[
+['阳光进入','一部分阳光到达地表','厚厚的云层把许多阳光反射回太空。穿过大气的那部分阳光，被地表吸收后使它升温。'],
+['热量散出','红外辐射被大气反复吸收和发射','温热的地表向外发出红外辐射。浓厚大气中的二氧化碳吸收并再次发射其中一部分，使地表维持很高的温度。']]},
+earth:{name:'地球',kind:'类地行星',q:'从太空看，地球为什么呈蓝色？',states:[
+['海洋','大片蓝色来自海洋','地球表面约七成被海洋覆盖。从太空观察，大面积的海洋让蓝色成为地球最醒目的颜色之一。'],
+['云层','白色云层遮住了部分海陆','云位于海洋和陆地上方。图中分开这两层后，可以看见同一片海洋上空也会出现白色。']]},
+mars:{name:'火星',kind:'类地行星',q:'火星的红色从哪里来？',states:[
+['扬尘','含氧化铁的细尘呈红褐色','含铁矿物氧化后，许多地表尘埃呈现红褐色。细尘被风带起，也会影响我们看到的天空颜色。'],
+['岩石','红尘覆盖着不同颜色的岩石','风能把细尘搬走，露出较暗的岩面。从远处看见的红色，不能代表每一块岩石的颜色。']]},
+jupiter:{name:'木星',kind:'气态巨行星',q:'木星的大红斑是什么？',states:[
+['云带','明暗云带沿纬度延伸','我们看到的是大气中的云。条带沿纬度环绕木星，相邻区域可以有方向不同的强风。'],
+['大红斑','椭圆形斑点是一场巨大风暴','大红斑位于木星南半球大气中。图中的弧线表示气体围绕风暴中心运动。']]},
+saturn:{name:'土星',kind:'气态巨行星',q:'土星环看起来连成一圈，里面是什么？',states:[
+['整圈','远看，明亮的环绕着土星','许多颗粒反射太阳光，远看连成明亮的环带。'],
+['环中颗粒','冰粒和碎块分别绕土星公转','土星环主要由水冰颗粒组成，还混有岩石和尘埃。局部放大的圆点代表其中一些颗粒。']]},
+uranus:{name:'天王星',kind:'冰巨行星',q:'为什么说天王星“侧躺着”自转？',states:[
+['轨道面','先找公转轨道所在的平面','侧视示意中，水平线表示轨道面。竖直虚线垂直于轨道面，是测量自转轴倾角的参考方向。'],
+['自转轴','自转轴几乎沿着轨道面','从轨道面的法线量起，天王星的自转轴大约倾斜了 98°，所以它看起来像侧躺着转动。']]},
+neptune:{name:'海王星',kind:'冰巨行星',q:'海王星的一年为什么如此漫长？',states:[
+['地球轨道','近太阳的地球走较小的一圈','地球绕太阳一周约用一个地球年。示意中的内圈代表地球轨道。'],
+['海王星轨道','更大的轨道，更慢的公转','海王星离太阳更远，公转路径更长，平均公转速度也更低。它绕一周约用 165 个地球年。']]}
+};
+const facts = {
+  "mercury": [
+    "内部以金属核和外侧岩石层组成。",
+    "没有浓厚大气，只有极稀薄的外逸层。",
+    "没有天然卫星。"
+  ],
+  "venus": [
+    "具有铁核、岩石地幔和地壳。",
+    "大气以二氧化碳为主，强烈温室效应使地表极热。",
+    "没有天然卫星。"
+  ],
+  "earth": [
+    "由内核、外核、地幔和地壳构成。",
+    "近地表大气主要是氮气和氧气。",
+    "月球是地球的天然卫星。"
+  ],
+  "mars": [
+    "金属核外包裹岩石地幔和地壳。",
+    "大气稀薄，主要成分是二氧化碳。",
+    "火卫一与火卫二是它的两颗卫星。"
+  ],
+  "jupiter": [
+    "主要由氢和氦组成，深处高压改变物质状态，没有可站立的固体表面。",
+    "云带与风暴塑造了条纹，大红斑是一场巨大风暴。",
+    "木卫一、木卫二、木卫三、木卫四合称伽利略卫星。"
+  ],
+  "saturn": [
+    "主要由氢和氦组成，没有像地球一样的固体地表。",
+    "大气中有云带、风和风暴。",
+    "代表性卫星包括土卫六和土卫二。"
+  ],
+  "uranus": [
+    "冰巨行星内部富含水、氨和甲烷等物质；“冰”不代表整个内部都是冻结固体。",
+    "大气主要是氢和氦，少量甲烷影响颜色。",
+    "拥有多颗卫星与暗淡的行星环。"
+  ],
+  "neptune": [
+    "内部模型包含岩石核及高温高压下富含水、氨和甲烷的物质。",
+    "大气主要是氢和氦，含少量甲烷，风速很高。",
+    "海卫一是它最大的卫星。"
+  ]
+};
+const cyan='#83eaf1', gold='#ffd595', quiet='#506d83';
+const circle=(x,y,r,color,stroke='none')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="'+stroke+'" stroke-width="2"/>';
+const line=(x1,y1,x2,y2,stroke,dash=false)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" stroke-width="2"'+(dash?' stroke-dasharray="6 5"':'')+'/>';
+const shape=(d,stroke,fill='none',width=2)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
+const caption=(x,y,text,color='light')=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" class="'+color+'">'+text+'</text>';
+function arrow(x,y,a,b,color) {
+  const angle=Math.atan2(b-y,a-x), hx=a-8*Math.cos(angle), hy=b-8*Math.sin(angle);
+  return line(x,y,a,b,color)+shape('M'+(hx+4*Math.sin(angle))+','+(hy-4*Math.cos(angle))+' L'+a+','+b+' L'+(hx-4*Math.sin(angle))+','+(hy+4*Math.cos(angle)),color);
+}
+function figure(id, index) {
+  const second=index===1;
+  switch(id){
+    case 'mercury': {
+      let diagram=circle(219,108,58,'#253a4d',quiet)+shape('M219 50 A58 58 0 0 0 219 166 A15 58 0 0 1 219 50','#b79b7e','#b79b7e');
+      for(const y of [90,108,126]) diagram+=second?arrow(280,y,322,y+(y-108)*.55,cyan):arrow(91,y,150,y,gold);
+      return diagram+caption(second?311:120,179,second?'向外散热':'入射阳光');
+    }
+    case 'venus': {
+      const sky=shape('M32 150 Q210 66 388 150 L388 205 Q210 127 32 205Z','none','#814e31')+shape('M32 150 Q210 66 388 150',gold)+shape('M32 104 Q210 21 388 104',quiet,'none',5);
+      if(!second)return sky+arrow(76,30,109,86,gold)+arrow(109,86,130,39,gold)+arrow(160,37,190,108,gold)+caption(257,182,'地表吸收阳光');
+      return sky+arrow(139,115,155,66,cyan)+arrow(155,66,188,105,cyan)+arrow(222,106,240,61,cyan)+arrow(240,61,258,30,cyan)+caption(212,178,'地表向外辐射');
+    }
+    case 'earth': {
+      const water=shape('M48 120 C79 115 98 127 130 120 S184 112 218 119 S278 123 315 120 L370 137 L370 172 L48 172Z','#408dbf','#155d88');
+      const coast=shape('M266 123 L297 110 L319 93 L341 102 L370 110 L370 137Z','#84966c','#667e56');
+      const cloud=shape('M121 79 Q111 61 131 58 Q139 41 156 51 Q174 38 182 58 Q204 58 201 76 Q185 84 164 80Z','#eff7ff','#d9e6ed');
+      return water+coast+(second?cloud+line(204,66,242,50,cyan)+caption(264,51,'云层'):line(126,144,158,192,cyan)+caption(181,202,'海洋'))+caption(332,156,'陆地','dim');
+    }
+    case 'mars': {
+      let dust=shape('M35 151 L87 139 L150 145 L216 129 L277 142 L337 127 L386 136 L386 180 L35 180Z','none','#9d5842');
+      dust+=shape('M197 145 L210 118 L223 112 L240 119 L254 143Z',second?cyan:'#956652','#564e4b');
+      if(!second){
+        for(const [x,y,r] of [[74,104,3],[117,89,2],[179,71,3],[199,61,2],[140,90,4],[254,78,3],[287,65,2],[92,114,2]])dust+=circle(x,y,r,'#e6a37b');
+        dust+=arrow(75,91,160,67,gold)+caption(278,106,'随风扬起的细尘');
+      }else dust+=line(228,111,252,79,cyan)+caption(282,76,'裸露岩面');
+      return dust+caption(154,165,'尘层');
+    }
+    case 'jupiter': {
+      let clouds='<defs><clipPath id="cloud-clip"><rect x="48" y="42" width="324" height="136" rx="14"/></clipPath></defs><g clip-path="url(#cloud-clip)"><rect x="48" y="42" width="324" height="136" fill="#cfb291"/>';
+      for(const [y,c] of [[49,'#a87967'],[72,'#ead3b7'],[94,'#a87e64'],[119,'#e8c9a4'],[145,'#926655'],[171,'#e7c4a3']]){
+        clouds+=shape('M40 '+y+' C115 '+(y+13)+' 185 '+(y-9)+' 245 '+y+' S325 '+(y+8)+' 380 '+(y-2),c,'none',15);
+      }
+      clouds+='<ellipse cx="264" cy="132" rx="37" ry="16" fill="#a24f35" stroke="'+(second?gold:'#a46446')+'" stroke-width="2"/></g>';
+      return clouds+(second?shape('M242 133 Q255 112 281 128 M276 122 L282 128 L274 129',gold)+caption(264,203,'风暴涡旋'):arrow(99,72,188,72,'#263b45')+arrow(188,94,99,94,'#293b45')+caption(152,203,'相邻的云带'));
+    }
+    case 'saturn':{
+      if(!second)return '<image href="../../assets/thumbnails/saturn.png" x="85" y="8" width="246" height="188"/>'+caption(210,199,'环带全貌');
+      let grains='';
+      for(const [x,y,r] of [[105,100,10],[152,79,6],[195,100,15],[242,69,11],[291,94,7],[122,138,6],[166,133,11],[224,142,8],[272,127,13],[300,151,5]]) grains+=circle(x,y,r,'#b6d9df','#e3f0ec');
+      return grains+caption(210,193,'环中冰粒和碎块的局部示意');
+    }
+    case 'uranus':{
+      const globe=circle(209,111,47,'#87cdd2','#c8edf1');
+      return line(49,111,371,111,second?quiet:cyan)+globe+line(209,187,209,29,quiet,true)+(second?arrow(126,99,293,123,gold)+caption(299,146,'自转轴'):caption(306,136,'轨道面'))+caption(209,22,'法线','dim');
+    }
+    case 'neptune':{
+      let paths='';
+      for(const [rx,ry,c] of [[47,24,second?quiet:cyan],[149,71,second?cyan:quiet]])paths+='<ellipse cx="210" cy="112" rx="'+rx+'" ry="'+ry+'" stroke="'+c+'" fill="none" stroke-width="2"/>';
+      return paths+circle(210,112,8,gold)+circle(257,112,6,second?quiet:cyan)+circle(61,112,6,second?cyan:quiet)+caption(second?86:275,second?205:165,second?'海王星轨道':'地球轨道');
+    }
+  }
+}
+const byId=id=>document.getElementById(id);
+let current='earth';
+let active=0;
+const navButtons=new Map();
+const controls=Array.from({length:2},(_,index)=>{
+  const button=document.createElement('button');
+  button.addEventListener('click',()=>{active=index;renderState()});
+  byId('states').append(button);
+  return button;
+});
+for(const [id,planet] of Object.entries(cards)){
+  const button=document.createElement('button');
+  button.textContent=planet.name;
+  button.addEventListener('click',()=>showPlanet(id));
+  byId('planets').append(button);
+  navButtons.set(id,button);
+}
+function renderState(){
+  const card=cards[current], [name,headline,explain]=card.states[active];
+  controls.forEach((button,index)=>{
+    button.textContent=card.states[index][0];
+    button.setAttribute('aria-pressed',String(index===active));
+  });
+  byId('insight').textContent=headline;
+  byId('explanation').textContent=explain;
+  byId('sheet').innerHTML='<title id="figure-title">'+card.name+' · '+name+'示意</title>'+figure(current,active);
+}
+function showPlanet(id){
+  current=id;active=0;
+  const card=cards[id];
+  for(const [key,b] of navButtons)b.setAttribute('aria-pressed',String(key===id));
+  byId('portrait').src='../../assets/thumbnails/'+id+'.png';
+  byId('identity').textContent=card.name+' · '+card.kind;
+  byId('question').textContent=card.q;
+  const items=['内部结构','大气环境','卫星世界'].map((name,index)=>{
+    const section=document.createElement('details'), summary=document.createElement('summary'), text=document.createElement('p');
+    summary.textContent=name;text.textContent=facts[id][index];
+    section.append(summary,text);return section;
+  });
+  byId('details').replaceChildren(...items);
+  renderState();
+}
+showPlanet(current);
+</script></body></html>

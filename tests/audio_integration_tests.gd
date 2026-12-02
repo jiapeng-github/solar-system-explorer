@@ -30,7 +30,6 @@ func run() -> void:
 	root.size = Vector2i(1280,800)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/audio-integration-progress.json"
-	app.quality.path = "res://work/audio-integration-quality.cfg"
 	app.audio.path = "res://work/audio-integration.cfg"
 	DirAccess.remove_absolute(app.audio.path)
 	app.progress.reset_progress()
@@ -53,7 +52,7 @@ func run() -> void:
 	app._view_buttons.close.pressed.emit()
 	await expect(["focus"],"Enter close-up")
 	app.world.camera._process(1)
-	app._planet_buttons[5].pressed.emit()
+	app._planet_buttons[6].pressed.emit()
 	await expect(["select"],"Close-up thumbnail remains a selection cue")
 	app._view_buttons.close.pressed.emit()
 	await expect([],"Already in close-up stays silent")
@@ -69,7 +68,7 @@ func run() -> void:
 	await expect([],"Zoom boundary is silent")
 	app.world.camera.zoom_by(0.9)
 	await expect([],"Gesture/model zoom is silent")
-	app.world.days_per_second = 12.0
+	app.world.days_per_second = 30.0
 	app._choose_speed(0)
 	await expect(["select"],"Speed change feedback")
 	app._choose_speed(0)
@@ -120,13 +119,15 @@ func run() -> void:
 	app._set_playing(true)
 	app._process(1)
 	await expect(["complete"],"Playing full orbit rewards once")
+	app.selected_index = 2
+	app.navigate("knowledge")
+	await expect([],"Opening the Earth article is silent")
+	app._body.get_node("EarthGuide")._entries[2].pressed.emit()
+	await expect(["select"],"Earth chapter selection feedback")
+	app.selected_index = 3
 	app.navigate("knowledge")
 	find_button(app._body,"展开 · 内部结构").toggled.emit(true)
 	await expect(["toggle_on"],"Knowledge expansion feedback")
-	app._show_sources()
-	await expect(["tap"],"Sources open feedback")
-	app._sources.dismiss()
-	await expect(["back"],"Sources close feedback")
 	for planet in app.catalog: app.progress.visit(planet.id)
 	app.progress.record_comparison("rotation:earth:mars")
 	app.progress.record_comparison("size:earth:jupiter")

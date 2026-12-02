@@ -30,6 +30,8 @@ window/handheld/orientation=6
 
 [input_devices]
 
+; Deliver both contacts' moves even when their midpoint stays stationary during a pinch.
+pointing/android/disable_scroll_deadzone=true
 pointing/emulate_mouse_from_touch=true
 
 [rendering]

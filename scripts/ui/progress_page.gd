@@ -1,13 +1,20 @@
 extends VBoxContainer
 signal planet_requested(index: int)
 signal lesson_requested(mode: String)
+signal rotation_requested
 signal task_requested(index: int)
 signal answer_requested(index: int, answer: int)
 signal reset_requested
-signal sources_requested
 const Style = preload("res://scripts/ui/visual_style.gd")
 const Tasks = preload("res://scripts/learning_tasks.gd")
 const Audio = preload("res://scripts/ui_audio.gd")
+const Experiments = preload("res://scripts/experiments.gd")
+const LESSON_QUESTIONS := {
+	"day": "地球自转如何产生昼夜？",
+	"year": "地球公转如何形成一年？",
+	"seasons": "地轴倾斜如何影响日照？",
+	"moon": "月亮为什么会变形？",
+}
 var data: Dictionary
 var catalog: Array
 var task_feedback: Dictionary = {}
@@ -22,6 +29,7 @@ var tasks: BoxContainer
 var heading: BoxContainer
 var footer: BoxContainer
 var recommended_button: Button
+var rotation_button: Button
 var planet_buttons: Array[Button] = []
 var lesson_buttons: Array[Button] = []
 var task_buttons: Array[Button] = []
@@ -79,6 +87,9 @@ func thumbnail(id: String, parent: Node, width: float) -> TextureRect:
 	parent.add_child(image)
 	return image
 func next_step() -> Dictionary:
+	var discovery: Dictionary = data.get("rotation_discovery", {})
+	if not discovery.get("completed",false) and not discovery.get("prediction","").is_empty():
+		return {"kind":"rotation","title":"继续双星自转观察","caption":"对照地球和火星的起点标记","action":"继续观察 →","planet":"mars"}
 	for i in range(Tasks.TASKS.size()):
 		var task: Dictionary = Tasks.TASKS[i]
 		if data.tasks.has(task.id): continue
@@ -88,8 +99,8 @@ func next_step() -> Dictionary:
 					if catalog[j].id == id: return {"kind":"planet","index":j,"title":"继续"+task.title,"caption":"下一站："+catalog[j].name,"action":"探索"+catalog[j].name+" →","planet":id}
 		if not data.comparisons.has(task.comparison): return {"kind":"task","index":i,"title":task.title,"caption":"下一步：完成指定比较","action":"进入比较 →","planet":task.bodies[0]}
 		return {"kind":"quiz","index":i,"title":task.title,"caption":"下一步：回答问题，验证发现","action":"开始验证 →","planet":task.bodies[0]}
-	for mode in ["day","year","seasons"]:
-		if not data.lessons.has(mode): return {"kind":"lesson","mode":mode,"title":"继续互动实验","caption":{"day":"自转与昼夜","year":"公转与一年","seasons":"四季与地轴"}[mode],"action":"开始实验 →","planet":"earth"}
+	for mode: String in Experiments.TITLES:
+		if not data.lessons.has(mode): return {"kind":"lesson","mode":mode,"title":"继续互动实验","caption":Experiments.TITLES[mode],"action":"开始实验 →","planet":"earth"}
 	return {"kind":"planet","index":2,"title":"全部学习目标已完成","caption":"再次出发，发现更多细节","action":"重访地球 →","planet":"earth"}
 func activate_recommendation() -> void:
 	if recommendation.kind != "quiz": Audio.play_from(self, "navigate")
@@ -98,6 +109,7 @@ func activate_recommendation() -> void:
 		"task": task_requested.emit(recommendation.index)
 		"quiz": open_quiz(recommendation.index)
 		"lesson": lesson_requested.emit(recommendation.mode)
+		"rotation": rotation_requested.emit()
 func _ready() -> void:
 	add_theme_constant_override("separation",6)
 	recommendation = next_step()
@@ -107,7 +119,22 @@ func _ready() -> void:
 	var title := label("你的学习旅程",heading,34)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	label("每一次探索，都让宇宙更清晰一点。",heading,16).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if data.get("rotation_discovery", {}).get("completed",false):
+		var discovery := panel(heading,6,true)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",10)
+		discovery.add_child(row)
+		var observation := VBoxContainer.new()
+		observation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		observation.add_theme_constant_override("separation",0)
+		row.add_child(observation)
+		label("我的发现 · 双星自转",observation,14,Color("73ebf8"))
+		label("地球已转完一圈，火星还没回到起点。",observation,15)
+		rotation_button = button("回看这一刻 →",row,func(): rotation_requested.emit(),false,"navigate")
+		rotation_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rotation_button.custom_minimum_size.y = 44
+	else:
+		label("每一次探索，都让宇宙更清晰一点。",heading,16).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	summary = BoxContainer.new()
 	summary.add_theme_constant_override("separation",10)
 	add_child(summary)
@@ -131,7 +158,7 @@ func _ready() -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		metric_row.add_child(icon)
 		metric_icons.append(icon)
-		var count_label := label(["%d / 8" % data.visited.size(),"%d / 3" % data.lessons.size(),"%d / 2" % data.tasks.size()][i],metric_row,31,Color("66e8f4"))
+		var count_label := label(["%d / 8" % data.visited.size(),"%d / %d" % [data.lessons.size(),Experiments.TITLES.size()],"%d / 2" % data.tasks.size()][i],metric_row,31,Color("66e8f4"))
 		count_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		metric_counts.append(count_label)
 		label(["已探索行星","已完成实验","已完成任务"][i],card,14)
@@ -177,12 +204,11 @@ func _ready() -> void:
 	var experiment_header := HBoxContainer.new()
 	experiment_panel.add_child(experiment_header)
 	label("互动实验",experiment_header,23)
-	label("已完成 %d / 3" % data.lessons.size(),experiment_header,14,Color("a8dce9")).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label("已完成 %d / %d" % [data.lessons.size(),Experiments.TITLES.size()],experiment_header,14,Color("a8dce9")).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	experiments = BoxContainer.new()
 	experiments.add_theme_constant_override("separation",10)
 	experiment_panel.add_child(experiments)
-	for entry in [["day","自转与昼夜","地球自转如何产生昼夜？"],["year","公转与一年","地球公转如何形成一年？"],["seasons","四季与地轴","地轴倾斜如何影响日照？"]]:
-		var mode: String = entry[0]
+	for mode: String in Experiments.TITLES:
 		var done: bool = data.lessons.has(mode)
 		var card := panel(experiments,8)
 		var row := HBoxContainer.new()
@@ -194,8 +220,8 @@ func _ready() -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_theme_constant_override("separation",4)
 		row.add_child(text)
-		label(entry[1],text,19)
-		label(entry[2],text,12,Color("b0c5db"))
+		label(Experiments.TITLES[mode],text,19)
+		label(LESSON_QUESTIONS[mode],text,12,Color("b0c5db"))
 		var actions := HBoxContainer.new()
 		text.add_child(actions)
 		label("✓ 已完成" if done else "○ 待完成",actions,13,Color("5fe8f5") if done else Color("a8bcd4"))
@@ -212,9 +238,6 @@ func _ready() -> void:
 	footer = BoxContainer.new()
 	add_child(footer)
 	label("↓  学习记录仅保存在本机",footer,13,Color("afc5de"))
-	var sources := button("资料与模型说明",footer,func(): sources_requested.emit())
-	sources.add_theme_font_size_override("font_size",13)
-	sources.add_theme_stylebox_override("normal",Style.box(Color.TRANSPARENT,8,2))
 	reset_button = button("↻ 重置学习记录",footer,func(): reset_requested.emit())
 	reset_button.add_theme_font_size_override("font_size",13)
 	reset_button.add_theme_stylebox_override("normal",Style.box(Color.TRANSPARENT,8,2))

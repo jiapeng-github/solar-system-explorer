@@ -22,8 +22,8 @@ launchers = [block for block in components if re.match(r'      E: activity(?:-al
             and '"android.intent.action.MAIN"' in block
             and '"android.intent.category.LAUNCHER"' in block]
 assert any(re.search(r'android:exported[^\n]*0xffffffff', block) for block in launchers), 'Missing exported launcher component'
-assert "versionName='0.21.0'" in metadata, 'Wrong version'
-assert "versionCode='28'" in metadata, 'Wrong Android version code'
+assert "versionName='0.24.0'" in metadata, 'Wrong version'
+assert "versionCode='31'" in metadata, 'Wrong Android version code'
 assert "native-code: 'arm64-v8a'" in metadata, 'Unexpected native ABI'
 assert 'uses-permission:' not in metadata, 'Unexpected Android permission'
 with zipfile.ZipFile(args.apk) as archive:
@@ -32,6 +32,8 @@ with zipfile.ZipFile(args.apk) as archive:
     assert 'assets/data/planets.json' in entries, 'Offline data missing'
     assert len(json.loads(archive.read('assets/data/planets.json'))['planets']) == 8
     assert len(json.loads(archive.read('assets/data/knowledge.json'))['planets']) == 8, 'Offline knowledge cards missing'
+    for script in ['rotation_comparison', 'rotation_stage', 'moon_lab', 'moon_orbit']:
+        assert f'assets/scripts/ui/{script}.gdc' in entries, f'Missing learning resource: {script}'
     assert not any(n.startswith(('assets/work/', 'assets/tests/', 'assets/tools/', 'assets/docs/')) for n in entries), 'Development files included'
     maps = ['earth.png', 'moon.jpg', 'clouds.jpg', 'mercury.jpg', 'venus_atmosphere.jpg', 'mars.jpg', 'jupiter.jpg', 'saturn.jpg', 'uranus.jpg', 'neptune.jpg']
     thumbnails = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']
@@ -56,8 +58,8 @@ with zipfile.ZipFile(args.apk) as archive:
     assert archive.read('assets/' + references[0]) == compiled_music.read_bytes(), 'Packaged music differs from verified PCM resource'
     assert compiled_music.stat().st_size >= 48000 * 60 * 2 * 2, 'Unexpected compressed music resource'
     assert not any('audition.wav' in n or 'starlight-voyage-preview' in n for n in entries), 'Audition material included in APK'
-    for shader in ['seasons_earth.gdshader', 'seasons_sun.gdshader', 'year_sun.gdshader', 'home_planet.gdshader']:
-        assert any(shader in name for name in entries), f'Missing seasons shader: {shader}'
+    for shader in ['seasons_earth.gdshader', 'seasons_sun.gdshader', 'year_sun.gdshader', 'home_planet.gdshader', 'moon_phase.gdshader']:
+        assert any(shader in name for name in entries), f'Missing shader: {shader}'
     assert not any('approved-exploration'  in n for n in entries), 'Design reference included in APK'
 subprocess.run([args.java, '-jar', str(build_tools / 'lib/apksigner.jar'), 'verify', str(args.apk)], check=True)
-print(json.dumps({'status': 'PASS', 'apk': str(args.apk), 'bytes': args.apk.stat().st_size, 'sha256': hashlib.sha256(args.apk.read_bytes()).hexdigest(), 'checks': ['launcher', 'version', 'arm64', 'no permissions', 'offline catalog and eight knowledge cards', '10 surface maps and 8 thumbnails with compiled textures', 'excluded development files and concept art', 'seasons, year and home shaders', 'home hero compiled texture', 'ZIP integrity', 'signature', '13 compiled UI sounds and no audition reel', 'lossless background music loop']}, ensure_ascii=False, indent=2))
+print(json.dumps({'status': 'PASS', 'apk': str(args.apk), 'bytes': args.apk.stat().st_size, 'sha256': hashlib.sha256(args.apk.read_bytes()).hexdigest(), 'checks': ['launcher', 'version', 'arm64', 'no permissions', 'offline catalog and eight knowledge cards', '10 surface maps and 8 thumbnails with compiled textures', 'excluded development files and concept art', 'seasons, year, moon phase and home shaders', 'home hero compiled texture', 'ZIP integrity', 'signature', '13 compiled UI sounds and no audition reel', 'lossless background music loop']}, ensure_ascii=False, indent=2))

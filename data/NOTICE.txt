@@ -1,0 +1,16 @@
+太阳系漫游 · 素材署名
+
+地球与云层贴图来自 NASA Blue Marble。地球数据由 Reto Stöckli（NASA Earth Observatory）提供，云层图像由 Robert Simmon 增强。
+https://svs.gsfc.nasa.gov/2915/
+https://visibleearth.nasa.gov/images/57747/blue-marble-clouds
+
+月球贴图来自 NASA/GSFC/ASU，Ernie Wright，LRO/LROC 团队。
+https://svs.gsfc.nasa.gov/4720/
+
+其他七颗行星的贴图由 Solar System Scope / INOVE 提供，采用 Creative Commons Attribution 4.0 International 许可。
+https://www.solarsystemscope.com/textures/
+https://creativecommons.org/licenses/by/4.0/
+应用对贴图进行了球面映射、光照处理和缩略图渲染。
+
+Godot Engine · MIT License
+https://godotengine.org/license/

@@ -1,6 +1,7 @@
 extends VBoxContainer
 signal lesson_requested(mode: String)
 const Model = preload("res://scripts/seasons_model.gd")
+const Experiments = preload("res://scripts/experiments.gd")
 const Sound = preload("res://scripts/ui_audio.gd")
 const Style = preload("res://scripts/ui/visual_style.gd")
 const Controls = preload("res://scripts/ui/compare_controls.gd")
@@ -114,9 +115,8 @@ func _ready() -> void:
 	label("地轴倾斜，让一年中的日照发生变化。",stage,18)
 	tabs = segment(stage)
 	tabs.get_parent().size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	for entry in [["自转与昼夜","day"],["公转与一年","year"],["四季与地轴","seasons"]]:
-		var mode: String = entry[1]
-		var tab := button(entry[0],tabs,func():
+	for mode: String in Experiments.TITLES:
+		var tab := button(Experiments.TITLES[mode],tabs,func():
 			if mode == "seasons": return
 			Sound.play_from(self,"select")
 			lesson_requested.emit(mode)
@@ -207,7 +207,7 @@ func adapt() -> void:
 	console_columns.vertical = size.x < 1100
 	page_title.add_theme_font_size_override("font_size",26 if narrow else 36)
 	for tab in tabs.get_children():
-		tab.custom_minimum_size.x = 98 if narrow else 146
+		tab.custom_minimum_size.x = 0 if narrow else 125
 		tab.add_theme_font_size_override("font_size",13 if narrow else 16)
 	if is_instance_valid(slider_margin):
 		var inset := maxi(0,roundi(slider_margin.size.x/10)-14)

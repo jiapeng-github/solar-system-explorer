@@ -8,6 +8,7 @@ const SolarWorld = preload("res://scripts/solar_system.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Store = preload("res://scripts/progress_store.gd")
 const Tasks = preload("res://scripts/learning_tasks.gd")
+const Experiments = preload("res://scripts/experiments.gd")
 const LearningCanvas = preload("res://scripts/learning_canvas.gd")
 const SUMMARIES = [
 	"离太阳最近的岩石行星", "被浓厚大气与云层包裹的世界",
@@ -24,13 +25,10 @@ const PANEL := Color("081827d9")
 const INK := Color("e4edf8")
 const MUTED := Color("9cafc7")
 const ACCENT := Color("7ce5f7")
-var quality = preload("res://scripts/quality_settings.gd").new()
-var _settings: AcceptDialog
+const SIMULATION_SPEEDS := [1.0,30.0,365.0]
 var _explore_heading: BoxContainer
 var _region_buttons: Dictionary = {}
 var _view_buttons: Dictionary = {}
-var _quality_picker: OptionButton
-var _quality_note: Label
 var _showcase
 var _space_backdrop
 var knowledge: Dictionary = {}
@@ -52,6 +50,9 @@ var _pause: Button
 var _planet_buttons: Array[Button] = []
 var _canvas
 var _year_lab
+var _moon_lab
+var _moon_phase := 0.25
+var _moon_quarters: Array = []
 var _feedback: Label
 var _angle_label: Label
 var _timer := 0.0
@@ -60,7 +61,6 @@ var _activity = preload("res://scripts/app_activity.gd").new()
 var _lab_mode := "day"
 var _angle := 180.0
 var _answer := ""
-var _sources: Control
 var _compact := false
 var _stage: Control
 var _title: Label
@@ -82,6 +82,7 @@ var _compare_info: VBoxContainer
 var _compare_first := 2
 var _compare_second := 4
 var _compare_mode := "size"
+var _rotation_page
 var _compare_slot := 0
 var _slot_buttons: Array[Button] = []
 var _comparison_buttons: Array[Button] = []
@@ -95,6 +96,7 @@ var _guide_instructions: Label
 var _summary: VBoxContainer
 var _answer_buttons: Array[Button] = []
 var _scroll_positions := {}
+var _scroll_key := "home"
 
 
 func _ready() -> void:
@@ -108,7 +110,6 @@ func _ready() -> void:
 		add_child(failure)
 		return
 	progress.load_progress()
-	quality.load_settings()
 	for i in range(catalog.size()):
 		if catalog[i].id == progress.data.selected:
 			selected_index = i
@@ -184,16 +185,6 @@ func _ready() -> void:
 	_layout.add_child(body_scroll)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body_scroll.add_child(_body)
-	var dialog_layer := CanvasLayer.new()
-	dialog_layer.layer = 40
-	add_child(dialog_layer)
-	_sources = preload("res://scripts/ui/quiz_overlay.gd").new()
-	dialog_layer.add_child(_sources)
-	_sources.set_heading("资料与模型说明")
-	var source_text := "数据：NASA / JPL Solar System Dynamics\nssd.jpl.nasa.gov/planets/phys_par.html\nssd.jpl.nasa.gov/planets/approx_pos.html\n\n校对日期：2026-10-07\n半径为体积等效平均半径；公转周期为恒星周期。\n椭圆轨道固定且共面，初始相位为示意，不是实时星历。\n地球：NASA Blue Marble；月球：NASA SVS CGI Moon Kit。\n其他行星：Solar System Scope（CC BY 4.0）。\n色彩经过艺术调整，探索视图未模拟真实轴倾角；四季实验使用约23.4°倾角。\n地月距离与大小经调整；月球周期采用约 27.3 天。\n\n基础内容离线可用。学习记录仅保存在本机。\n地球贴图：NASA/GSFC Scientific Visualization Studio\nsvs.gsfc.nasa.gov/2915\n月球贴图：NASA/GSFC/ASU，Ernie Wright\nsvs.gsfc.nasa.gov/4720\n\n行星贴图：Solar System Scope / INOVE\nsolarsystemscope.com/textures\nCC BY 4.0 · creativecommons.org/licenses/by/4.0/\n贴图经球面映射、光照和缩略图渲染处理。\n\nGodot Engine — MIT License\ngodotengine.org/license"
-	_label(source_text,_sources.content,16,MUTED)
-	_button("返回",_sources.content,_sources.dismiss,true)
-	_build_settings()
 	_build_reset_dialog()
 	get_window().size_changed.connect(_window_resized)
 	_window_resized()
@@ -272,16 +263,18 @@ func navigate(destination: String, remember := true) -> void:
 	_space_backdrop.rich = destination in ["home","progress"]
 	_space_backdrop.queue_redraw()
 	if _body.get_child_count() > 0:
-		_scroll_positions[page] = _body_scroll.scroll_vertical
+		_scroll_positions[_scroll_key] = _body_scroll.scroll_vertical
 		if destination != page and remember:
 			_history.append(page)
 			if _history.size() > 32: _history.pop_front()
 	_back_button.disabled = destination == "home" and _history.is_empty()
-	_back_button.visible = destination == "knowledge"
+	_back_button.visible = destination in ["knowledge","rotation_guide"]
 	_layout.add_theme_constant_override("separation",4 if destination == "progress" else 12)
 	_answer_buttons.clear()
 	_summary = null
 	_year_lab = null
+	_moon_lab = null
+	_rotation_page = null
 	_guide_status = null
 	# Keep simulation/camera state when leaving and returning to exploration.
 	if is_instance_valid(world):
@@ -317,30 +310,37 @@ func navigate(destination: String, remember := true) -> void:
 	_planet_grid = null
 	_planet_buttons.clear()
 	page = destination
+	_scroll_key = "knowledge/" + str(catalog[selected_index].id) if page == "knowledge" else page
+	var section: String = {"knowledge":"explore","rotation_guide":"compare"}.get(page,page)
 	for dest in _nav_buttons:
-		_nav_buttons[dest].set_pressed_no_signal(dest == page or (dest == "explore" and page == "knowledge"))
+		_nav_buttons[dest].set_pressed_no_signal(dest == section)
 	match page:
 		"home": _home()
 		"explore": _explore()
 		"lab": _lab()
 		"compare": _compare()
+		"rotation_guide": _build_rotation_guide()
 		"knowledge": _knowledge_page()
 		"progress": _progress_page()
-	call_deferred("_restore_scroll",destination)
+	call_deferred("_restore_scroll",_scroll_key)
 
-func _restore_scroll(destination: String) -> void:
-	if page == destination: _body_scroll.scroll_vertical = _scroll_positions.get(destination,0)
+func _restore_scroll(key: String) -> void:
+	if _scroll_key != key: return
+	var saved: int = _scroll_positions.get(key,0)
+	_body_scroll.scroll_vertical = saved
+	if _body_scroll.scroll_vertical != saved:
+		# Wrapped paragraphs and proportional figures finish sizing after the first layout.
+		await get_tree().process_frame
+		if _scroll_key == key: _body_scroll.scroll_vertical = saved
 
 func _go_back() -> void:
 	var progress_page := _body.get_node_or_null("ProgressPage")
 	if _reset_dialog.visible:
 		_reset_dialog.dismiss()
-	elif _settings.visible:
-		_settings.hide()
-	elif _sources.visible:
-		_sources.dismiss()
 	elif is_instance_valid(progress_page) and progress_page.quiz.visible:
 		progress_page.quiz.dismiss()
+	elif is_instance_valid(_rotation_page) and _rotation_page.dismiss_overlay():
+		return
 	elif not _history.is_empty():
 		Sound.play_from(self,"back")
 		navigate(_history.pop_back(),false)
@@ -373,10 +373,10 @@ func _home() -> void:
 	home.visited = progress.data.visited.size()
 	home.lessons = progress.data.lessons.size()
 	home.selected_name = catalog[selected_index].name
-	home.destination_requested.connect(func(destination): navigate(destination))
-	home.continue_requested.connect(func(): navigate("explore"); world.select_body(selected_index,true))
+	home.destination_requested.connect(navigate,CONNECT_DEFERRED)
+	home.continue_requested.connect(func(): _open_planet_closeup.call_deferred(selected_index))
 	home.seasons_requested.connect(func(): _open_lesson("seasons"))
-	home.sources_requested.connect(_show_sources)
+	home.rotation_requested.connect(_open_rotation_guide)
 	_body.add_child(home)
 	_showcase = home.hero_art
 	if not progress.error_message.is_empty(): _label(progress.error_message,_body,16,MUTED)
@@ -393,7 +393,7 @@ func _create_scene(parent: Node) -> void:
 		viewport.size = Vector2i(700,420)
 		viewport.own_world_3d = true
 		viewport.transparent_bg = true
-		viewport.msaa_3d = Viewport.MSAA_2X
+		viewport.msaa_3d = Viewport.MSAA_4X
 		_scene_container.add_child(viewport)
 		world = SolarWorld.new()
 		viewport.add_child(world)
@@ -405,7 +405,6 @@ func _create_scene(parent: Node) -> void:
 	world.set_process(_foreground)
 	world.camera.set_process(_foreground)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _foreground else SubViewport.UPDATE_DISABLED
-	_apply_quality()
 
 func _explore() -> void:
 	_body.add_theme_constant_override("separation",10)
@@ -463,9 +462,9 @@ func _explore() -> void:
 	var speed := OptionButton.new()
 	speed.custom_minimum_size = Vector2(164,40)
 	speed.name = "SimulationSpeed"
-	for value in [1,12,120,365]:
+	for value in SIMULATION_SPEEDS:
 		speed.add_item("1 秒 = %d 天" % value)
-	speed.select([1.0,12.0,120.0,365.0].find(world.days_per_second))
+	speed.select(SIMULATION_SPEEDS.find(world.days_per_second))
 	speed.item_selected.connect(_choose_speed)
 	speed.get_popup().about_to_popup.connect(func(): Sound.play_from(self,"tap"))
 	controls.add_child(speed)
@@ -476,19 +475,16 @@ func _explore() -> void:
 		world.set_orbits(enabled)
 		Sound.play_from(self,"toggle_on" if enabled else "toggle_off")
 	)
-	_view_buttons["overview"] = _button("全景",controls,func() -> void: _overview_from_ui())
-	_view_buttons["close"] = _button("近景",controls,func() -> void: _select_planet(selected_index,true))
-	var zoom_out := _button("缩小",controls,func() -> void: _zoom_from_ui(1.2))
-	zoom_out.custom_minimum_size.x = 44
-	zoom_out.tooltip_text = "缩小（也可双指捏合或滚轮向下）"
-	var zoom_in := _button("放大",controls,func() -> void: _zoom_from_ui(1.0/1.2))
-	zoom_in.custom_minimum_size.x = 44
-	zoom_in.tooltip_text = "放大（也可双指张开或滚轮向上）"
+	_add_view_switch(controls)
+	var zoom_controls := HBoxContainer.new()
+	zoom_controls.add_theme_constant_override("separation", 0)
+	controls.add_child(zoom_controls)
+	for zooms_in: bool in [false, true]:
+		var zoom := preload("res://scripts/ui/zoom_button.gd").new()
+		zoom.zooms_in = zooms_in
+		zoom.pressed.connect(_zoom_from_ui.bind(1.0 / 1.2 if zooms_in else 1.2))
+		zoom_controls.add_child(zoom)
 	_button("恢复视角",controls,func() -> void: _restore_view_from_ui())
-	var quality_button := _button("画质",controls,_show_settings,false,"tap")
-	quality_button.name = "GraphicsQuality"
-	var gesture_hint := _label("拖动旋转 · 双指缩放",controls,13,MUTED)
-	gesture_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for control in controls.get_children():
 		if control is Button or control is OptionButton:
 			control.custom_minimum_size.y = 40
@@ -510,8 +506,7 @@ func _explore() -> void:
 		var index := i
 		var button := _button("",_planet_grid,func() -> void: _select_planet(index,world.camera.follow_node != null,"select"))
 		button.toggle_mode = true
-		button.tooltip_text = "探索"+catalog[i].name
-		button.accessibility_name = button.tooltip_text
+		button.accessibility_name = "探索"+catalog[i].name
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size = Vector2(74,96)
 		button.add_theme_stylebox_override("normal",_style(Color.TRANSPARENT,16,6))
@@ -536,10 +531,6 @@ func _explore() -> void:
 		var name_label := _label(catalog[i].name,content,17)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var overlay := SelectionOverlay.new()
-		overlay.name = "SelectionOverlay"
-		overlay.circular = true
-		button.add_child(overlay)
 		_planet_buttons.append(button)
 	var foot := HBoxContainer.new()
 	_body.add_child(foot)
@@ -552,9 +543,32 @@ func _explore() -> void:
 	_update_info()
 	_responsive()
 
+func _add_view_switch(parent: Container) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _style(Color("0e2234"), 18, 0))
+	parent.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	panel.add_child(row)
+	var group := ButtonGroup.new()
+	_view_buttons["overview"] = _button("全景", row, _overview_from_ui)
+	_view_buttons["close"] = _button("近景", row, func(): _select_planet(selected_index, true))
+	for button: Button in _view_buttons.values():
+		button.toggle_mode = true
+		button.button_group = group
+		button.custom_minimum_size = Vector2(72, 44)
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.add_theme_font_size_override("font_size", 17)
+		CompareControls.button(button, "selector")
+		button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		button.add_theme_stylebox_override("pressed", CompareControls.skin("active"))
+		button.add_theme_stylebox_override("hover_pressed", CompareControls.skin("active", true))
+
 func _on_selected(index: int) -> void:
 	selected_index = index
-	progress.visit(catalog[index].id)
+	var id: String = catalog[index].id
+	if progress.data.selected != id or not progress.data.visited.has(id) or not progress.error_message.is_empty():
+		progress.visit(id)
 	if page == "explore":
 		_update_info()
 
@@ -566,8 +580,9 @@ func _update_info() -> void:
 	_title.text = ("我们的蓝色星球" if p.id == "earth" else "走近"+p.name+"的世界") if world.camera.follow_node != null else "太阳系 · 全景探索"
 	for region in _region_buttons:
 		CompareControls.button(_region_buttons[region],"active" if region == world.region and world.camera.follow_node == null else "selector")
+	var current_view := "overview" if world.camera.follow_node == null else "close"
 	for mode in _view_buttons:
-		CompareControls.button(_view_buttons[mode],"active" if (mode == "overview") == (world.camera.follow_node == null) else "selector")
+		_view_buttons[mode].set_pressed_no_signal(mode == current_view)
 	_label(p.id.to_upper()+"  ·  %02d" % (selected_index+1),_info,15,MUTED)
 	_label(p.name,_info,32)
 	var summary := _label(SUMMARIES[selected_index],_info,16,MUTED)
@@ -578,21 +593,22 @@ func _update_info() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_info.add_child(spacer)
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation",10)
+	_info.add_child(actions)
 	if world.camera.follow_node == null:
-		var close := _button("进入近景  →",_info,func() -> void: _select_planet(selected_index,true))
+		var close := _button("进入近景  →",actions,func() -> void: _select_planet(selected_index,true))
 		CompareControls.button(close,"primary")
-		var read := _button("阅读知识卡",_info,func() -> void: navigate("knowledge"),false,"navigate")
+		var read := _button("阅读知识卡",actions,func() -> void: navigate("knowledge"),false,"navigate")
 		CompareControls.button(read,"secondary")
 	else:
-		_button("阅读"+p.name+"知识卡  →",_info,func() -> void: navigate("knowledge"),true,"navigate")
+		_button("阅读"+p.name+"知识卡  →",actions,func() -> void: navigate("knowledge"),true,"navigate")
 		if p.id == "earth":
-			_button("探索昼夜",_info,func() -> void: _open_lesson("day"),false,"navigate")
+			_button("探索昼夜",actions,func() -> void: _open_lesson("day"),false,"navigate")
 		else:
-			_button("与地球比较",_info,_compare_with_earth,false,"navigate")
-	_label("数据来源  NASA / JPL",_info,13,MUTED)
+			_button("与地球比较",actions,_compare_with_earth,false,"navigate")
 	for i in range(_planet_buttons.size()):
 		_planet_buttons[i].set_pressed_no_signal(i == selected_index)
-		_planet_buttons[i].get_node("SelectionOverlay").update_state(i == selected_index)
 
 func _grouped_number(value: float) -> String:
 	var raw := str(roundi(value))
@@ -621,28 +637,43 @@ func _toggle_pause() -> void:
 	_pause.text = "▷  继续" if world.paused else "Ⅱ  暂停"
 
 func _open_lesson(mode: String) -> void:
+	if not Experiments.TITLES.has(mode): return
 	var switching := mode != _lab_mode
 	_lab_mode = mode
-	_angle = _lesson_states[mode].angle
-	_answer = _lesson_states[mode].answer
+	if _lesson_states.has(mode):
+		_angle = _lesson_states[mode].angle
+		_answer = _lesson_states[mode].answer
 	navigate("lab")
 	if switching:
 		_scroll_positions["lab"] = 0
 		_body_scroll.scroll_vertical = 0
 
 func _lab() -> void:
+	if _lab_mode == "moon":
+		_moon_lab = preload("res://scripts/ui/moon_lab.gd").new()
+		_moon_lab.name = "MoonLab"
+		_moon_lab.phase = _moon_phase
+		_moon_lab.visited_quarters = _moon_quarters
+		_moon_lab.phase_changed.connect(func(value: float): _moon_phase = value)
+		_moon_lab.lesson_requested.connect(_open_lesson,CONNECT_DEFERRED)
+		_moon_lab.completed.connect(func():
+			var first_completion: bool = not progress.data.lessons.has("moon")
+			progress.complete("moon")
+			if first_completion: Sound.play_from(self,"complete"))
+		_body.add_child(_moon_lab)
+		return
 	if _lab_mode == "seasons":
 		_body.add_theme_constant_override("separation",7)
 		var experiment := preload("res://scripts/ui/seasons_lab.gd").new()
 		experiment.name = "SeasonsLab"
 		experiment.store = progress
-		experiment.lesson_requested.connect(_open_lesson)
+		experiment.lesson_requested.connect(_open_lesson,CONNECT_DEFERRED)
 		_body.add_child(experiment)
 		return
 	if _lab_mode == "year":
 		_year_lab = preload("res://scripts/ui/year_lab.gd").new()
 		_year_lab.name = "YearLab"
-		_year_lab.lesson_requested.connect(_open_lesson)
+		_year_lab.lesson_requested.connect(_open_lesson,CONNECT_DEFERRED)
 		_year_lab.angle_changed.connect(_change_angle)
 		_year_lab.play_requested.connect(func(): _set_playing(not _playing))
 		_year_lab.pause_requested.connect(func(): _set_playing(false))
@@ -659,9 +690,8 @@ func _lab() -> void:
 	modes.add_theme_constant_override("h_separation",22)
 	_body.add_child(modes)
 	_label("为什么会有昼夜？" if _lab_mode == "day" else "一年是怎样形成的？",modes,36)
-	_button("自转与昼夜",modes,func() -> void: _lesson_from_ui("day"),_lab_mode == "day")
-	_button("公转与一年",modes,func() -> void: _lesson_from_ui("year"),_lab_mode == "year")
-	_button("四季与地轴",modes,func(): _lesson_from_ui("seasons"))
+	for mode: String in Experiments.TITLES:
+		_button(Experiments.TITLES[mode],modes,_lesson_from_ui.bind(mode),_lab_mode == mode)
 	var columns := _columns()
 	var stage := VBoxContainer.new()
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -796,6 +826,30 @@ func _refresh_lesson_guide() -> void:
 		_button("下一站：公转与一年" if _lab_mode == "day" else "下一站：四季与地轴",_summary,func() -> void: _open_lesson("year") if _lab_mode == "day" else _open_lesson("seasons"),true,"navigate")
 		_button("查看学习进度",_summary,func() -> void: navigate("progress"),false,"navigate")
 
+func _open_rotation_guide() -> void:
+	_scroll_positions.erase("rotation_guide")
+	navigate("rotation_guide")
+
+func _build_rotation_guide() -> void:
+	var screen := preload("res://scripts/ui/rotation_comparison.gd").new()
+	screen.name = "RotationComparison"
+	for planet in catalog:
+		match planet.id:
+			"earth": screen.earth_period_days = planet.rotation_days
+			"mars": screen.mars_period_days = planet.rotation_days
+	screen.prediction = progress.data.rotation_discovery.prediction
+	screen.review = progress.data.rotation_discovery.completed
+	screen.prediction_chosen.connect(progress.set_rotation_prediction)
+	screen.discovery_recorded.connect(progress.complete_rotation_discovery)
+	screen.progress_requested.connect(func():
+		if not _history.is_empty() and _history.back() == "progress":
+			_history.pop_back()
+			navigate("progress",false)
+		else:
+			navigate("progress"))
+	_rotation_page = screen
+	_body.add_child(screen)
+
 func _compare() -> void:
 	_body.add_theme_constant_override("separation",8)
 	_comparison_heading = BoxContainer.new()
@@ -807,7 +861,20 @@ func _compare() -> void:
 	heading.add_theme_constant_override("separation",2)
 	_comparison_heading.add_child(heading)
 	_label("世界的大小，放在一起看" if _compare_mode == "size" else "比较不同世界",heading,32)
-	_label({"size":"同一比例，比较两颗行星的平均直径","distance":"同一距离比例，观察各行星轨道半长轴","rotation":"比较恒星自转周期，分清时长与方向","period":"比较恒星公转周期，看看一年有多长"}[_compare_mode],heading,16,MUTED)
+	if _compare_mode == "rotation":
+		var guide_link := LinkButton.new()
+		guide_link.text = "引导探索 · 地球和火星，谁自转一圈更久？"
+		guide_link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		guide_link.custom_minimum_size.y = 44
+		guide_link.mouse_filter = Control.MOUSE_FILTER_PASS
+		guide_link.add_theme_font_size_override("font_size",16)
+		guide_link.add_theme_color_override("font_color",ACCENT)
+		guide_link.pressed.connect(func():
+			Sound.play_from(self,"navigate")
+			_open_rotation_guide())
+		heading.add_child(guide_link)
+	else:
+		_label({"size":"同一比例，比较两颗行星的平均直径","distance":"同一距离比例，观察各行星轨道半长轴","period":"比较恒星公转周期，看看一年有多长"}[_compare_mode],heading,16,MUTED)
 	var mode_panel := PanelContainer.new()
 	mode_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mode_panel.add_theme_stylebox_override("panel",_style(Color("071421dd"),18,0))
@@ -944,11 +1011,8 @@ func _compare() -> void:
 		var overlay := SelectionOverlay.new()
 		overlay.name = "SelectionOverlay"
 		button.add_child(overlay)
-		overlay.comparison = true
 		_comparison_buttons.append(button)
 	_select_comparison_slot(_compare_slot)
-	var note := _label("缩略图仅用于选择，不代表真实大小比例",dock,12,MUTED)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 func _select_comparison_slot(slot: int, user_action := false) -> void:
 	if user_action and slot != _compare_slot: Sound.play_from(self,"select")
@@ -962,8 +1026,7 @@ func _select_comparison_slot(slot: int, user_action := false) -> void:
 		_comparison_buttons[i].add_theme_stylebox_override("normal",_style(Color.TRANSPARENT,12,2))
 		var chosen := _style(Color.TRANSPARENT,12,2)
 		_comparison_buttons[i].add_theme_stylebox_override("pressed",chosen)
-		_comparison_buttons[i].get_node("SelectionOverlay").update_state(false,"AB" if i == _compare_first and i == _compare_second else ("A" if i == _compare_first else ("B" if i == _compare_second else "")))
-		_comparison_buttons[i].tooltip_text = "选择"+catalog[i].name+"作为对象"+("A" if slot == 0 else "B")
+		_comparison_buttons[i].get_node("SelectionOverlay").set_badge(("A" if is_a else "") + ("B" if is_b else ""))
 
 func _choose_comparison(slot: int, index: int, user_action := false) -> void:
 	if user_action and index != (_compare_first if slot == 0 else _compare_second): Sound.play_from(self,"select")
@@ -1010,11 +1073,6 @@ func _update_comparison() -> void:
 			_label(p.name+"平均半径",row,16,MUTED)
 			var measurement := _label(_grouped_number(p.radius_km)+" km",row,18)
 			measurement.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var spacer := Control.new()
-		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_compare_info.add_child(spacer)
-		var info := _label("ⓘ  直径比不等于体积比",_compare_info,16,MUTED)
-		info.add_theme_stylebox_override("normal",_style(Color("102637dd"),12,6))
 	elif _compare_mode in ["rotation","period"]:
 		var values: Vector2 = _canvas.period_values()
 		_label("转一圈，要多久？",_compare_info,24)
@@ -1029,12 +1087,17 @@ func _update_comparison() -> void:
 		_label("au · 天文单位",_compare_info,24,ACCENT)
 		_label("横线采用相同距离比例，表示各行星轨道半长轴。\n\n圆点只标记位置，不代表行星直径；它也不是某一天的实时日地距离。",_compare_info,18,MUTED)
 	progress.record_comparison(Tasks.comparison_key(_compare_mode,a.id,b.id))
-	var exchange := _button("⇄  交换比较对象",_compare_info,func(): _swap_comparison(true),true)
+	var spacer := Control.new()
+	spacer.custom_minimum_size.y = 12
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_compare_info.add_child(spacer)
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation",10)
+	_compare_info.add_child(actions)
+	var exchange := _button("⇄  交换比较对象",actions,func(): _swap_comparison(true),true)
 	CompareControls.button(exchange,"primary")
-	var back := _button("←  返回探索",_compare_info,_return_to_explore)
+	var back := _button("←  返回探索",actions,_return_to_explore)
 	CompareControls.button(back,"secondary")
-	var source := _label("数据来源 NASA / JPL",_compare_info,12,MUTED)
-	source.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 func _window_resized() -> void:
 	var physical := get_window().size
@@ -1086,13 +1149,8 @@ func _process(delta: float) -> void:
 		_timer = 0
 		_time_label.text = "已模拟 %.1f 天 · 任意初始相位" % world.days
 
-func _show_sources() -> void:
-	if not _sources.visible: Sound.play_from(self,"tap")
-	_sources.present()
-
 func _input(event: InputEvent) -> void:
 	if page != "explore" or not is_instance_valid(_scene_container): return
-	if _settings.visible or _sources.visible: return
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag): return
 	var local_event := _scene_container.make_input_local(event)
 	if event is InputEventScreenTouch and event.pressed:
@@ -1109,8 +1167,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _reset_dialog and _reset_dialog.visible: _reset_dialog.dismiss()
-		elif _settings and _settings.visible: _settings.hide()
-		elif _sources and _sources.visible: _sources.dismiss()
 		elif page != "home" or not _history.is_empty(): _go_back()
 		else: get_tree().quit()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -1119,7 +1175,10 @@ func _notification(what: int) -> void:
 		_activity.handle_notification(what)
 		_foreground = _activity.is_active()
 		audio.set_foreground(_foreground)
-		if not _foreground: _set_playing(false)
+		if not _foreground:
+			_set_playing(false)
+			if is_instance_valid(_rotation_page): _rotation_page.pause_playback()
+			if is_instance_valid(_moon_lab): _moon_lab.pause_playback()
 		if is_instance_valid(world):
 			world.set_process(_foreground and page == "explore")
 			world.camera.set_process(_foreground and page == "explore")
@@ -1130,45 +1189,6 @@ func _exit_tree() -> void:
 	if is_instance_valid(viewport) and viewport.get_parent() == null:
 		viewport.free()
 
-func _build_settings() -> void:
-	_settings = AcceptDialog.new()
-	_settings.title = "画质设置"
-	_settings.ok_button_text = "完成"
-	_settings.add_theme_stylebox_override("panel",_style(PANEL,16,16))
-	_settings.add_theme_stylebox_override("embedded_border",_style(PANEL,16,16))
-	var content := VBoxContainer.new()
-	content.custom_minimum_size.x = 290
-	_settings.add_child(content)
-	_quality_picker = OptionButton.new()
-	_quality_picker.custom_minimum_size.y = 52
-	_quality_picker.accessibility_name = "画质档位"
-	for preset in quality.PRESETS: _quality_picker.add_item(preset)
-	_quality_picker.select(quality.level)
-	_quality_picker.item_selected.connect(_set_quality)
-	content.add_child(_quality_picker)
-	CompareControls.option(_quality_picker)
-	_quality_note = _label("当前画质："+quality.PRESETS[quality.level],content,17,MUTED)
-	_label("流畅：关闭抗锯齿、云层和光晕\n均衡：2× 抗锯齿，保留云层与大气\n高清：4× 抗锯齿，增加太阳光晕",content,16,MUTED)
-	_label("设置立即生效并保存在本机。",content,16,MUTED)
-	_button("资料与模型说明",content,func() -> void: _settings.hide(); _show_sources())
-	for child in content.get_children():
-		if child is Label: child.custom_minimum_size.x = 290
-	add_child(_settings)
-
-func _show_settings() -> void:
-	world.camera.cancel_gestures()
-	_settings.popup_centered(Vector2i(mini(int(size.x)-40,500),300))
-
-func _set_quality(level: int) -> void:
-	quality.set_level(level)
-	_quality_picker.select(quality.level)
-	_quality_note.text = "当前画质："+quality.PRESETS[quality.level]+("\n"+quality.error_message if not quality.error_message.is_empty() else "")
-	_apply_quality()
-
-func _apply_quality() -> void:
-	if is_instance_valid(viewport): viewport.msaa_3d = quality.msaa()
-	if is_instance_valid(world): world.set_quality(quality.level)
-
 func _compare_with_earth() -> void:
 	_compare_first = 2
 	_compare_second = 4 if selected_index == 2 else selected_index
@@ -1178,6 +1198,15 @@ func _compare_with_earth() -> void:
 func _knowledge_page() -> void:
 	var p: Dictionary = catalog[selected_index]
 	var facts: Dictionary = knowledge[p.id]
+	if p.id == "earth" and facts.has("article"):
+		var guide := preload("res://scripts/ui/earth_guide.gd").new()
+		guide.name = "EarthGuide"
+		guide.article = facts.article
+		guide.scroll = _body_scroll
+		guide.compare_requested.connect(_compare_with_earth)
+		guide.explore_requested.connect(_return_to_explore)
+		_body.add_child(guide)
+		return
 	_label(p.name+" · 知识卡",_body,32)
 	var columns := _columns()
 	var overview := _panel_content(columns,280)
@@ -1220,11 +1249,11 @@ func _progress_page() -> void:
 	screen.data = progress.data.duplicate(true)
 	screen.catalog = catalog
 	screen.task_feedback = _task_feedback.duplicate()
-	screen.planet_requested.connect(func(index): navigate("explore"); world.select_body(index,true))
-	screen.lesson_requested.connect(_open_lesson)
-	screen.task_requested.connect(_continue_task)
+	screen.planet_requested.connect(_open_planet_closeup,CONNECT_DEFERRED)
+	screen.lesson_requested.connect(_open_lesson,CONNECT_DEFERRED)
+	screen.rotation_requested.connect(_open_rotation_guide)
+	screen.task_requested.connect(_continue_task,CONNECT_DEFERRED)
 	screen.answer_requested.connect(func(index,answer): _answer_task(index,answer,true))
-	screen.sources_requested.connect(_show_sources)
 	screen.reset_requested.connect(func(): _reset_dialog.popup_centered(Vector2i(mini(int(size.x)-40,460),230)))
 	_body.add_child(screen)
 	if not progress.error_message.is_empty(): _label(progress.error_message,_body,16,MUTED)
@@ -1235,8 +1264,7 @@ func _continue_task(index: int) -> void:
 		if not progress.data.visited.has(id):
 			for i in range(catalog.size()):
 				if catalog[i].id == id:
-					navigate("explore")
-					world.select_body(i,true)
+					_open_planet_closeup(i)
 					return
 	_compare_first = task.pair[0]
 	_compare_second = task.pair[1]
@@ -1272,6 +1300,8 @@ func _reset_learning(user_action := false) -> void:
 	_task_answers.clear()
 	_lesson_states = {"day":{"angle":180.0,"answer":""},"year":{"angle":0.0,"answer":""},"seasons":{"angle":90.0,"answer":""}}
 	_lab_mode = "day"
+	_moon_phase = 0.25
+	_moon_quarters.clear()
 	_angle = 180
 	_answer = ""
 	_task_feedback.clear()
@@ -1287,7 +1317,8 @@ func _reset_learning(user_action := false) -> void:
 func _lesson_from_ui(mode: String) -> void:
 	if mode == _lab_mode: return
 	Sound.play_from(self,"select")
-	_open_lesson(mode)
+	# Let Android finish dispatching the touch release before detaching its button.
+	_open_lesson.call_deferred(mode)
 
 func _compare_mode_from_ui(mode: String) -> void:
 	if mode == _compare_mode: return
@@ -1301,7 +1332,7 @@ func _choose_region(region: String) -> void:
 	Sound.play_from(self,"select")
 
 func _choose_speed(index: int) -> void:
-	var value: float = [1.0,12.0,120.0,365.0][index]
+	var value: float = SIMULATION_SPEEDS[index]
 	if is_equal_approx(value,world.days_per_second): return
 	world.days_per_second = value
 	Sound.play_from(self,"select")
@@ -1323,6 +1354,11 @@ func _select_planet(index: int, close_up: bool, cue := "") -> void:
 		return
 	world.select_body(index,close_up)
 	Sound.play_from(self,cue if not cue.is_empty() else ("focus" if close_up else "select"))
+
+func _open_planet_closeup(index: int) -> void:
+	if page != "explore":
+		navigate("explore")
+	world.select_body(index,true)
 
 func _zoom_from_ui(factor: float) -> void:
 	var before: float = world.camera.distance

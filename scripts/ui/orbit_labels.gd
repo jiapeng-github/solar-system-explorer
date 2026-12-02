@@ -32,7 +32,6 @@ func _draw() -> void:
 		var point: Vector2 = points[i][0]
 		var radius: float = points[i][1]
 		var color := Color("85eaff") if i == world.selected_index else Color("e4edf8")
-		if i == world.selected_index: draw_arc(point,radius+5,0,TAU,64,color,1.5,true)
 		var text: String = world.catalog[i].name
 		var extent := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18)+Vector2(6,6)
 		var origin := point+Vector2(radius+13,-radius-15)

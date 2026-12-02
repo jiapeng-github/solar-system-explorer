@@ -18,7 +18,6 @@ var selected_index := 2
 var _saturn_ring: MeshInstance3D
 var orbits: Array[MeshInstance3D] = []
 var orbits_visible := true
-var quality_level := 1
 var sun_glow: Sprite3D
 var _label_clock := 0.0
 var region := "all"
@@ -47,7 +46,6 @@ func _ready() -> void:
 	sun_glow.pixel_size = .28
 	sun_glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sun.add_child(sun_glow)
-	sun_glow.visible = false
 	for i in range(catalog.size()):
 		var p: Dictionary = catalog[i]
 		var body := _make_body(p.display_radius,Color(p.color),p.id)
@@ -217,10 +215,3 @@ func _orbit(a: float, e: float, color := Color("1c344b")) -> MeshInstance3D:
 	material.albedo_color = color
 	node.material_override = material
 	return node
-
-
-func set_quality(level: int) -> void:
-	quality_level = clampi(level,0,2)
-	bodies[2].get_node("Clouds").visible = quality_level > 0
-	bodies[2].get_node("Atmosphere").visible = quality_level > 0
-	sun_glow.visible = quality_level > 0

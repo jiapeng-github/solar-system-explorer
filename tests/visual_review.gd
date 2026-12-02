@@ -17,11 +17,9 @@ func run() -> void:
 	create_timer(60).timeout.connect(func() -> void: quit(2))
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/visual-review-progress.json"
-	app.quality.path = "res://work/visual-review-settings.cfg"
 	app.audio.path = "res://work/visual_review-audio.cfg"
 	root.add_child(app)
 	app.audio.set_enabled(false,false)
-	app._set_quality(1)
 	for dimensions in [Vector2i(1280,800),Vector2i(1280,720)]:
 		root.size = dimensions
 		await settle()

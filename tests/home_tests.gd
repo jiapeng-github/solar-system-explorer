@@ -18,7 +18,6 @@ func run() -> void:
 	root.size = Vector2i(1584,992)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/home-test-progress.json"
-	app.quality.path = "res://work/home-test-quality.cfg"
 	app.audio.path = "res://work/home_tests-audio.cfg"
 	app.progress.reset_progress()
 	for id in ["mercury","venus","earth"]: app.progress.visit(id)
@@ -33,17 +32,21 @@ func run() -> void:
 	check(home().segments.get_child_count() == 8,"Planet progress has eight segments")
 	check(home().hero_art.texture != null and not home().hero_art.is_processing(),"Hero is static artwork")
 	home().primary_button.pressed.emit()
+	await frames()
 	check(app.page == "explore","Primary enters exploration")
 	app.navigate("home")
 	home().continue_button.pressed.emit()
+	await frames()
 	check(app.page == "explore" and app.selected_index == 2,"Continue opens saved Earth")
 	for i in range(3):
 		app.navigate("home")
 		home().card_buttons[i].pressed.emit()
+		await frames()
 		check(app.page == ["explore","lab","compare"][i],"Card navigates correctly "+str(i))
 		if i == 1: check(app._lab_mode == "seasons","Middle card opens seasons")
 	app.navigate("home")
 	home().progress_button.pressed.emit()
+	await frames()
 	check(app.page == "progress","Progress link opens progress")
 	app.navigate("home")
 	for dimensions in [Vector2i(1584,992),Vector2i(1280,800),Vector2i(1280,720),Vector2i(800,1100),Vector2i(390,844)]:
@@ -56,10 +59,10 @@ func run() -> void:
 	check(home().continue_button.text == "认识地球","First visit introduces the default planet")
 	check(home().visited == 0 and home().lessons == 0,"Empty progress stays empty")
 	for id in ["mercury","venus","earth","mars","jupiter","saturn","uranus","neptune"]: app.progress.visit(id)
-	for id in ["day","year","seasons"]: app.progress.complete(id)
+	for id in ["day","year","seasons","moon"]: app.progress.complete(id)
 	app.selected_index = 7
 	app.navigate("home")
-	check(home().visited == 8 and home().lessons == 3 and home().continue_button.text.contains("海王星"),"Full progress and selected planet reflected")
+	check(home().visited == 8 and home().lesson_label.text == "已完成 4 / 4 个实验" and home().continue_button.text.contains("海王星"),"Full progress and selected planet reflected")
 	print("PASS: home navigation, real progress, static hero and responsive layouts" if failures.is_empty() else str(failures))
 	app.queue_free()
 	await process_frame

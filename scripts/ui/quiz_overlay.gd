@@ -34,6 +34,9 @@ func _ready() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation",14)
 	scroll.add_child(content)
+	# Wrapped answers report their final height after the scroll area gets its width.
+	content.minimum_size_changed.connect(func():
+		if visible: call_deferred("arrange"))
 	resized.connect(arrange)
 	visibility_changed.connect(func(): if visible: call_deferred("arrange"))
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)

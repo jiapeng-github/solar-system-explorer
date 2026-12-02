@@ -24,7 +24,6 @@ func run() -> void:
 	root.size = Vector2i(1280,800)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/seasons-test-progress.json"
-	app.quality.path = "res://work/seasons-test-quality.cfg"
 	app.audio.path = "res://work/seasons_tests-audio.cfg"
 	app.progress.reset_progress()
 	app.progress.complete("day")

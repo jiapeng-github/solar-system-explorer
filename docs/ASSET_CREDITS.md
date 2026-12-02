@@ -7,6 +7,7 @@ Downloaded 2026-10-08. All runtime assets are bundled; the app performs no netwo
 - `assets/textures/earth.png`: [Blue Marble, NASA SVS 2915](https://svs.gsfc.nasa.gov/2915). NASA/Goddard Space Flight Center Scientific Visualization Studio; Blue Marble data courtesy Reto Stöckli, NASA Earth Observatory. [Original 2048 × 1024 PNG](https://svs.gsfc.nasa.gov/vis/a000000/a002900/a002915/bluemarble-2048.png).
 - `assets/textures/moon.jpg`: [CGI Moon Kit, NASA SVS 4720](https://svs.gsfc.nasa.gov/4720), Ernie Wright; NASA/GSFC/ASU, LRO/LROC teams. [Original 2048 × 1024 JPEG](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg).
 - `assets/textures/clouds.jpg`: [Blue Marble: Clouds](https://visibleearth.nasa.gov/images/57747/blue-marble-clouds/77558l), NASA GSFC, Reto Stöckli; enhancements by Robert Simmon. [Original global cloud composite](https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg). Historic composite, not current weather.
+- The Earth knowledge card cover (`assets/knowledge_earth/earth.webp`) combines these Blue Marble surface and cloud maps. The six chapter illustrations in the same directory were drawn for the article.
 
 Files retained as downloaded. Runtime changes: spherical mapping, lighting, ocean-color enhancement, cloud alpha from brightness, atmosphere rim, mipmapping and thumbnail rendering. [NASA imagery usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No NASA logo or endorsement is used.
 
@@ -16,7 +17,7 @@ Mercury, Venus atmosphere, Mars, Jupiter, Saturn, Uranus and Neptune textures by
 
 Original URLs: `https://www.solarsystemscope.com/textures/download/2k_<name>.jpg`, where `<name>` is `mercury`, `venus_atmosphere`, `mars`, `jupiter`, `saturn`, `uranus`, `neptune`.
 
-Source JPEGs retained as downloaded. Adaptations: spherical mapping, dynamic lighting, mipmapping, rendered thumbnail PNGs in `assets/thumbnails/`. The maps are artistic adaptations of planetary data; the publisher notes enhanced colors and inferred terrain where coverage is incomplete. They are not measurement maps or guaranteed natural-color photographs. Credit, license URL and adaptation notice are also available offline in the app's “资料与说明”.
+Source JPEGs retained as downloaded. Adaptations: spherical mapping, dynamic lighting, mipmapping, rendered thumbnail PNGs in `assets/thumbnails/`. The maps are artistic adaptations of planetary data; the publisher notes enhanced colors and inferred terrain where coverage is incomplete. They are not measurement maps or guaranteed natural-color photographs. The app bundle includes the credits, license URL and adaptation notice in `data/NOTICE.txt`.
 
 ## Project-created
 

@@ -18,7 +18,6 @@ func run() -> void:
 	root.size = Vector2i(1584,992)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/progress-test-state.json"
-	app.quality.path = "res://work/progress-test-quality.cfg"
 	app.audio.path = "res://work/progress_tests-audio.cfg"
 	app.progress.reset_progress()
 	for id in ["mercury","venus","earth"]: app.progress.visit(id)
@@ -30,11 +29,13 @@ func run() -> void:
 	check(screen().planet_buttons[2].visited and screen().planet_buttons[3].recommended,"Planet badges use actual records")
 	await shot("reference")
 	screen().recommended_button.pressed.emit()
+	await process_frame
 	check(app.page == "explore" and app.selected_index == 3,"Recommendation opens Mars")
 	app.progress.visit("mars")
 	app.navigate("progress")
 	check(screen().recommendation.kind == "task","All rocky planets recommend comparison")
 	screen().recommended_button.pressed.emit()
+	await process_frame
 	check(app.page == "compare" and app._compare_mode == "rotation","Comparison recommendation opens correct mode")
 	app.progress.record_comparison("rotation:earth:mars")
 	app.navigate("progress")
@@ -53,10 +54,12 @@ func run() -> void:
 	screen().reset_button.pressed.emit()
 	check(app._reset_dialog.visible and app.progress.data.tasks.has("rocky"),"Reset opens confirmation without changing records")
 	app._reset_dialog.hide()
-	for i in range(3):
+	var lesson_modes := ["day","year","seasons","moon"]
+	for i in range(lesson_modes.size()):
 		app.navigate("progress")
 		screen().lesson_buttons[i].pressed.emit()
-		check(app._lab_mode == ["day","year","seasons"][i],"Experiment opens correctly")
+		await process_frame
+		check(app._lab_mode == lesson_modes[i],"Experiment opens correctly: "+lesson_modes[i])
 	app.progress.reset_progress()
 	for id in ["mercury","venus","earth"]: app.progress.visit(id)
 	app.progress.complete("day")
@@ -76,6 +79,10 @@ func run() -> void:
 	check(screen().recommendation.kind == "lesson","Completed tasks recommend unfinished lesson")
 	for id in ["day","year","seasons"]: app.progress.complete(id)
 	app.navigate("progress")
+	check(screen().recommendation.get("mode") == "moon" and screen().metric_counts[1].text == "3 / 4","Returning learners see the new experiment")
+	app.progress.complete("moon")
+	app.navigate("progress")
+	check(screen().metric_counts[1].text == "4 / 4","Lunar experiment completion updates the total")
 	check(screen().recommendation.title == "全部学习目标已完成","All complete offers revisit")
 	app._reset_dialog.confirmed.emit()
 	check(app.progress.data.visited.is_empty() and app.progress.data.lessons.is_empty() and app.progress.data.tasks.is_empty(),"Confirmed reset clears records")

@@ -15,7 +15,6 @@ func run() -> void:
 	root.size = Vector2i(1584,992)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/quiz-state.json"
-	app.quality.path = "res://work/quiz-quality.cfg"
 	app.audio.path = "res://work/quiz_tests-audio.cfg"
 	app.progress.reset_progress()
 	for id in ["mercury","venus","earth","mars","jupiter","saturn","uranus","neptune"]: app.progress.visit(id)
@@ -65,7 +64,7 @@ func run() -> void:
 	check(not app.progress.data.lessons.has("seasons"),"Wrong seasons answer cannot complete")
 	app.queue_free()
 	await process_frame
-	for path in ["res://work/quiz-state.json","res://work/quiz-state.json.bak","res://work/quiz-quality.cfg"]:
+	for path in ["res://work/quiz-state.json","res://work/quiz-state.json.bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	print("PASS: task answers, retained feedback, review, dismissal, responsive overlays and experiment answer states" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)

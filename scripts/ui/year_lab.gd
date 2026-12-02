@@ -6,6 +6,7 @@ signal reset_requested
 signal pause_requested
 const Style = preload("res://scripts/ui/visual_style.gd")
 const Sound = preload("res://scripts/ui_audio.gd")
+const Experiments = preload("res://scripts/experiments.gd")
 var canvas
 var slider: HSlider
 var play_button: Button
@@ -89,9 +90,8 @@ func _ready() -> void:
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation",0)
 	segment.add_child(tabs)
-	for entry in [["自转与昼夜","day"],["公转与一年","year"],["四季与地轴","seasons"]]:
-		var mode: String = entry[1]
-		var item := button(entry[0],tabs,func():
+	for mode: String in Experiments.TITLES:
+		var item := button(Experiments.TITLES[mode],tabs,func():
 			if mode == "year": return
 			Sound.play_from(self,"select")
 			lesson_requested.emit(mode)
@@ -233,7 +233,7 @@ func adapt() -> void:
 	console_row.vertical = size.x < 1080
 	for tab in tabs.get_children():
 		tab.add_theme_font_size_override("font_size",13 if compact else 15)
-		tab.custom_minimum_size.x = 0 if compact else 118
+		tab.custom_minimum_size.x = 0 if compact else 96
 func update_state(angle: float, playing: bool, unlocked: bool) -> void:
 	current_angle = angle
 	is_playing = playing

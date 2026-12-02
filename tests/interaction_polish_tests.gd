@@ -1,7 +1,6 @@
 extends SceneTree
 
 const STATE_PATH := "res://work/interaction-polish-progress.json"
-const QUALITY_PATH := "res://work/interaction-polish-quality.cfg"
 const AUDIO_PATH := "res://work/interaction-polish-audio.cfg"
 var app
 var failures: Array[String] = []
@@ -43,7 +42,7 @@ func find_button(node: Node, caption: String) -> Button:
 	return null
 
 func remove_test_files() -> void:
-	for path in [STATE_PATH,QUALITY_PATH,AUDIO_PATH]:
+	for path in [STATE_PATH,AUDIO_PATH]:
 		for suffix in ["",".tmp",".bak",".corrupt"]:
 			if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
 
@@ -59,7 +58,6 @@ func run() -> void:
 	root.size = Vector2i(1280,800)
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = STATE_PATH
-	app.quality.path = QUALITY_PATH
 	app.audio.path = AUDIO_PATH
 	app.progress.reset_progress()
 	app.audio.cue_played.connect(func(cue: String): heard.append(cue))
@@ -136,6 +134,24 @@ func run() -> void:
 		check(not app._nav_buttons[destination].button_pressed,"Knowledge cards do not select unrelated navigation: "+destination)
 	var earth_compare := find_button(app._body,"与木星比较")
 	check(earth_compare != null,"Earth knowledge card offers comparison with Jupiter")
+	var reader = app._body.get_node_or_null("EarthGuide")
+	check(reader != null,"Earth opens the detailed reader")
+	if reader != null:
+		var chapters: Array = app.knowledge.earth.article.chapters
+		check(chapters.size() == 6,"Earth has six reading chapters")
+		reader._picker.item_selected.emit(4)
+		await settle()
+		var lunar_scroll: int = app._body_scroll.scroll_vertical
+		check(lunar_scroll > 0 and reader._active == 4,"Phone directory opens the chapter on the Moon and tides")
+		app.selected_index = 5
+		app.navigate("knowledge")
+		await settle()
+		check(app._body_scroll.scroll_vertical == 0,"A different planet opens at its own reading position")
+		app.selected_index = 2
+		app.navigate("knowledge")
+		await settle()
+		check(absi(app._body_scroll.scroll_vertical-lunar_scroll) <= 1,"Reopening Earth restores the article position")
+		earth_compare = find_button(app._body,"与木星比较")
 	if earth_compare != null:
 		activate(earth_compare)
 		await settle()

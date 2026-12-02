@@ -14,7 +14,6 @@ func run() -> void:
 	create_timer(240).timeout.connect(func(): quit(2))
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/interface-progress.json"
-	app.quality.path = "res://work/interface-quality.cfg"
 	app.audio.path = "res://work/interface_review-audio.cfg"
 	app.progress.reset_progress()
 	root.add_child(app)
@@ -22,9 +21,9 @@ func run() -> void:
 	for dimensions in [Vector2i(1280,800),Vector2i(1280,720),Vector2i(800,1100),Vector2i(390,844)]:
 		root.size = dimensions
 		await settle()
-		for destination in ["home","explore","close","day","year","seasons","size","distance","rotation","period","knowledge","progress"]:
+		for destination in ["home","explore","close","day","year","seasons","moon","size","distance","rotation","period","knowledge","progress"]:
 			match destination:
-				"day","year","seasons": app._open_lesson(destination)
+				"day","year","seasons","moon": app._open_lesson(destination)
 				"size","distance","rotation","period": app._compare_mode = destination; app.navigate("compare")
 				"close": app.navigate("explore"); app.world.select_body(2,true)
 				_: app.navigate(destination)
@@ -37,11 +36,6 @@ func run() -> void:
 			if dimensions.x < 700:
 				app._body_scroll.scroll_vertical = int(app._body.size.y)
 				await shot(destination+"-phone-bottom")
-		app._show_sources()
-		await shot("sources-"+str(dimensions.x))
-		if app._sources.card.get_rect().end.y > app._sources.size.y: failures.append("sources vertical overflow")
-		app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-		if app._sources.visible: failures.append("Back failed to dismiss sources")
 		app._reset_dialog.popup_centered()
 		await shot("reset-"+str(dimensions.x))
 		app._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -62,6 +56,6 @@ func run() -> void:
 	app.queue_free()
 	await process_frame
 	await create_timer(0.1).timeout
-	for path in ["res://work/interface-progress.json","res://work/interface-progress.json.bak","res://work/interface-quality.cfg"]:
+	for path in ["res://work/interface-progress.json","res://work/interface-progress.json.bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	quit(0 if failures.is_empty() else 1)

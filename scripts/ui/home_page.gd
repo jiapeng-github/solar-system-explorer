@@ -2,8 +2,10 @@ extends VBoxContainer
 signal destination_requested(destination: String)
 signal continue_requested
 signal seasons_requested
-signal sources_requested
+signal rotation_requested
 const Style = preload("res://scripts/ui/visual_style.gd")
+const CompareControls = preload("res://scripts/ui/compare_controls.gd")
+const Experiments = preload("res://scripts/experiments.gd")
 const Audio = preload("res://scripts/ui_audio.gd")
 var visited := 0
 var lessons := 0
@@ -19,10 +21,10 @@ var cards: BoxContainer
 var card_buttons: Array[Button] = []
 var card_titles: Array[Label] = []
 var card_art: Array[Control] = []
-var footer: BoxContainer
 var primary_button: Button
 var continue_button: Button
 var progress_button: Button
+var rotation_button: Button
 var visit_label: Label
 var lesson_label: Label
 func label(value: String, parent: Node, font_size := 17, color := Color("eaf1fc")) -> Label:
@@ -34,7 +36,7 @@ func label(value: String, parent: Node, font_size := 17, color := Color("eaf1fc"
 	node.add_theme_color_override("font_color",color)
 	parent.add_child(node)
 	return node
-func button(value: String, parent: Node, action: Callable, primary := false) -> Button:
+func button(value: String, parent: Node, action: Callable, primary := false, padding := 13) -> Button:
 	var node := Button.new()
 	# Let the page scroll take over a drag that starts on a button.
 	node.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -42,7 +44,7 @@ func button(value: String, parent: Node, action: Callable, primary := false) -> 
 	node.add_theme_font_size_override("font_size",18)
 	node.custom_minimum_size.y = 48
 	for key in ["normal","hover","pressed"]:
-		var skin := Style.box(Color("43dff4") if primary else Color("04111caa"),13,13)
+		var skin := Style.box(Color("43dff4") if primary else Color("04111caa"),13,padding)
 		skin.border_color = Color("67eafb")
 		if key == "hover": skin.bg_color = skin.bg_color.lightened(.13)
 		node.add_theme_stylebox_override(key,skin)
@@ -128,7 +130,7 @@ func _ready() -> void:
 		skin.set_border_width_all(0)
 		segment.add_theme_stylebox_override("panel",skin)
 		segments.add_child(segment)
-	lesson_label = label("已完成 %d / 3 个实验" % lessons,progress_row,15,Color("c2d2e7"))
+	lesson_label = label("已完成 %d / %d 个实验" % [lessons,Experiments.TITLES.size()],progress_row,15,Color("c2d2e7"))
 	lesson_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lesson_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_button = button("查看进度  →",progress_row,func(): destination_requested.emit("progress"))
@@ -160,13 +162,29 @@ func _ready() -> void:
 		words.size_flags_stretch_ratio = .52
 		words.add_theme_constant_override("separation",6)
 		row.add_child(words)
-		label(["探索","实验室 · 3 个互动实验","比较"][i],words,13,Color("69d9f5"))
-		card_titles.append(label(["认识八大行星","地球为什么有四季？","行星有多大？"][i],words,21))
-		label(["从水星到海王星","改变地轴，观察日照变化","用同一比例，比较不同世界"][i],words,14,Color("bdcfe4"))
+		label(["探索","实验室 · %d 个互动实验" % Experiments.TITLES.size(),"比较 · 引导探索"][i],words,13,Color("69d9f5"))
+		card_titles.append(label(["认识八大行星","地球为什么有四季？","地球和火星，\n谁自转一圈更久？"][i],words,21))
+		label(["从水星到海王星","改变地轴，观察日照变化","让两颗行星同时出发"][i],words,14,Color("bdcfe4"))
 		var space := Control.new()
 		space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		words.add_child(space)
+		if i == 2:
+			var choices := HBoxContainer.new()
+			choices.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			choices.add_theme_constant_override("separation",10)
+			words.add_child(choices)
+			rotation_button = button("观察自转",choices,func(): rotation_requested.emit())
+			rotation_button.accessibility_name = "观察地球和火星的自转"
+			var compare := button("自由比较",choices,func(): open_card(index))
+			CompareControls.button(rotation_button,"primary")
+			CompareControls.button(compare,"secondary")
+			card_buttons.append(compare)
+			for choice in [rotation_button, compare]:
+				choice.custom_minimum_size = Vector2(100,44)
+				choice.add_theme_font_size_override("font_size",16)
+				choice.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			continue
 		var enter := button("→",words,func(): open_card(index))
 		enter.size_flags_horizontal = Control.SIZE_SHRINK_END
 		enter.custom_minimum_size = Vector2(40,40)
@@ -177,19 +195,6 @@ func _ready() -> void:
 			enter.add_theme_stylebox_override(key,skin)
 		enter.tooltip_text = card_titles[i].text
 		card_buttons.append(enter)
-	footer = BoxContainer.new()
-	add_child(footer)
-	label("↓  核心内容离线可用",footer,13,Color("a5bdd7"))
-	var note := LinkButton.new()
-	note.mouse_filter = Control.MOUSE_FILTER_PASS
-	note.text = "ⓘ  资料与模型说明"
-	note.add_theme_font_size_override("font_size",13)
-	note.custom_minimum_size.y = 24
-	note.pressed.connect(func() -> void:
-		Audio.play_from(self, "tap")
-		sources_requested.emit()
-	)
-	footer.add_child(note)
 	resized.connect(adapt)
 	adapt()
 func open_card(index: int) -> void:
@@ -201,10 +206,9 @@ func adapt() -> void:
 	progress_row.vertical = size.x < 1100
 	segments.custom_minimum_size.x = 0 if size.x < 1100 else minf(size.x*.29,370)
 	cards.vertical = compact
-	footer.vertical = compact
 	actions.vertical = size.x < 460
 	title.add_theme_font_size_override("font_size",40 if compact else 58)
 	intro.size_flags_vertical = Control.SIZE_FILL if compact else Control.SIZE_SHRINK_CENTER
 	for i in range(3):
 		card_titles[i].add_theme_font_size_override("font_size",20 if compact else 22)
-		card_art[i].size_flags_stretch_ratio = .42 if i == 1 else .48
+		card_art[i].size_flags_stretch_ratio = [.48,.42,.32][i]

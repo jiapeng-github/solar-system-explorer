@@ -10,7 +10,6 @@ func run() -> void:
 	create_timer(45).timeout.connect(func(): quit(2))
 	app = load("res://scenes/main.tscn").instantiate()
 	app.progress.path = "res://work/music-test-progress.json"
-	app.quality.path = "res://work/music-test-quality.cfg"
 	app.audio.path = "res://work/music-test-audio.cfg"
 	DirAccess.remove_absolute(app.audio.path)
 	app.progress.reset_progress()
@@ -37,7 +36,7 @@ func run() -> void:
 		await frames()
 		check(audio._music.get_instance_id() == original_id,"Page keeps one music player: "+page)
 	check(music.get_playback_position() >= before,"Navigation never resets playback position")
-	for mode in ["day","year","seasons"]:
+	for mode in ["day","year","seasons","moon"]:
 		app._open_lesson(mode)
 		await frames()
 		check(audio._music.get_instance_id() == original_id,"Experiment shares global music: "+mode)
